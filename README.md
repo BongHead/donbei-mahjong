@@ -123,6 +123,7 @@ Controls at the table:
 - **Discard**: double-click a tile, or drag it onto the table.
 - **Rearrange your hand**: drag tiles within it. **Sort** puts them back in order. Only you see your order.
 - **Hu / Gang / Peng / Chi / Pass**: buttons appear only when the server says the move is legal. Chi with several possible pairs asks which one.
+- **On a phone or tablet**: tap a tile to choose it and tap it again to discard it, or drag it up onto the table. Phones get their own layout, upright or sideways; **Scores** opens the scores and the game log.
 - **Kou pai (扣牌)**: the button appears when you can throw a tile and be one away from winning. Press it, then throw one of the tiles that stay bright. Your hand is locked from then on, and a win is worth 1 more fan.
 - **First turn**: holding 中发白 or 东南西北 shows a button to lay them down.
 

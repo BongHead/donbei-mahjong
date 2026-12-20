@@ -266,6 +266,15 @@ import { MeldGroupComponent } from './meld-group.component';
             font-size: 0.82rem;
             opacity: 0.7;
         }
+        @media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+            .filter button {
+                min-height: 2rem;
+                padding-inline: 0.9rem;
+            }
+            .name {
+                max-width: 11rem;
+            }
+        }
         @media (prefers-reduced-motion: no-preference) {
             section:first-child .move:first-child {
                 animation: arrive 220ms ease-out;

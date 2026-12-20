@@ -227,6 +227,11 @@
     flex: 1;
 }
 
+/* Only shown on phones (game-table.phone.scss). */
+.sheet-close {
+    display: none;
+}
+
 @keyframes blink {
     50% {
         opacity: 0.5;

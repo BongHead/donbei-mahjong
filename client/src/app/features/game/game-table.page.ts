@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { CdkDropList, type CdkDrag, type CdkDragDrop } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import type { PlayerAction } from '@common/game/actions';
 import type { Seat } from '@common/game/seat';
@@ -15,6 +15,7 @@ import { ResultDialogComponent } from './components/result-dialog.component';
 import { ScoreboardComponent } from './components/scoreboard.component';
 import { SeatPanelComponent } from './components/seat-panel.component';
 import { TurnLogComponent } from './components/turn-log.component';
+import { DeviceService } from '@app/core/services/device.service';
 import { LobbyStore } from '@app/features/lobby/lobby.store';
 import { GameStore, type TablePosition } from './game.store';
 
@@ -37,11 +38,13 @@ import { GameStore, type TablePosition } from './game.store';
         TurnLogComponent,
     ],
     templateUrl: './game-table.page.html',
-    styleUrl: './game-table.page.scss',
+    styleUrls: ['./game-table.page.scss', './game-table.phone.scss'],
 })
 export class GameTablePage {
     protected readonly store = inject(GameStore);
     protected readonly lobby = inject(LobbyStore);
+    protected readonly device = inject(DeviceService);
+    private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly router = inject(Router);
     private readonly i18n = inject(I18nService);
     /** From the route. */
@@ -50,9 +53,12 @@ export class GameTablePage {
     protected readonly view = this.store.view;
     protected readonly opponents: TablePosition[] = ['top', 'left', 'right'];
     protected readonly pondOrder: TablePosition[] = ['top', 'left', 'right', 'bottom'];
+    /** Phones list the players in playing order, starting with the next one. */
+    protected readonly laneOrder: TablePosition[] = ['right', 'top', 'left', 'bottom'];
     protected readonly discardZoneId = DISCARD_ZONE_ID;
     protected readonly tingMode = signal(false);
-    protected readonly sidebarOpen = signal(true);
+    /** Scores and log: beside the table on desktop, over it on phones (so closed at first). */
+    protected readonly sidebarOpen = signal(!this.device.isPhone());
 
     protected readonly me = computed(() => {
         const view = this.view();
@@ -87,6 +93,15 @@ export class GameTablePage {
             if (this.view()?.phase === 'matchOver' && !untracked(this.lobby.current)) void this.lobby.load();
         });
         effect(() => this.store.connect(this.id()));
+        // On a phone the scores cover the table, so get out of the way when the player has to decide something.
+        effect(() => {
+            if (this.device.isPhone() && this.store.legal().length > 0) this.sidebarOpen.set(false);
+        });
+        // Late in a hand the lanes don't all fit on a short phone: keep the player whose move it is in view.
+        effect(() => {
+            if (!this.device.isPhone() || this.view() === null) return;
+            requestAnimationFrame(() => this.element.querySelector('.lane.active')?.scrollIntoView({ block: 'nearest' }));
+        });
         // Leave "declare ready" mode once it no longer applies.
         effect(() => {
             if (!this.store.find('ting')) this.tingMode.set(false);

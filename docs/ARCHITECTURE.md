@@ -468,6 +468,15 @@ It's empty by default, which means the page's own address: the dev server forwar
 port 3000. The GitHub Pages workflow (`.github/workflows/deploy-client.yml`) fills it in. On the server side,
 `CLIENT_ORIGIN` lists the pages allowed to call the API, separated by commas.
 
+### 6.0.1 Phones
+
+- `DeviceService.isPhone` is true on a small **touch** screen. Every phone-only `@media` rule uses the same
+  condition, so a desktop browser never matches, not even in a narrow window.
+- The game page has two templates around the same components: the desktop table, and a phone table with one lane
+  per player in playing order (seat, melds, discards) above your own tiles.
+- Tile sizes come from the `--tile-h-*` variables. Only `styles.scss` sets them, and only for phones.
+- On any touch screen, one tap chooses a tile and a second one discards it.
+
 ### 6.1 Folder structure
 
 ```

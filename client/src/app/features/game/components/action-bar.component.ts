@@ -114,6 +114,21 @@ interface ActionButton {
             color: var(--ivory);
             margin: 0.3rem 0 0;
         }
+        @media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+            :host {
+                min-height: 0;
+            }
+            .bar {
+                gap: 0.4rem;
+            }
+            button {
+                padding: 0.4rem 0.9rem;
+            }
+            .hint {
+                margin: 0.2rem 0 0;
+                font-size: 0.85rem;
+            }
+        }
         @keyframes rise {
             from {
                 transform: translateY(0.4rem);

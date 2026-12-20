@@ -35,6 +35,8 @@ import { MeldGroupComponent } from './meld-group.component';
             }
             <span class="score" [class.neg]="seat().points < 0" [title]="'points.label' | t">{{ seat().points | number }}</span>
         </div>
+        <!-- Phones only: a number instead of a row of face-down tiles. -->
+        <span class="hidden-count"><app-tile size="xs" />×{{ seat().concealedCount }}</span>
         <div class="tiles">
             <div class="backs" [attr.aria-label]="seat().concealedCount + ' tiles'">
                 @for (back of backs(); track $index) {
@@ -125,6 +127,71 @@ import { MeldGroupComponent } from './meld-group.component';
         :host(.left) .backs app-tile + app-tile,
         :host(.right) .backs app-tile + app-tile {
             margin-left: -0.2rem;
+        }
+        .hidden-count {
+            display: none;
+        }
+        @media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+            :host,
+            :host(.active) {
+                flex-flow: row wrap;
+                align-items: center;
+                gap: 0.2rem 0.5rem;
+                padding: 0;
+                /* The lane around it is highlighted instead. */
+                background: none;
+                box-shadow: none;
+            }
+            .nameplate {
+                flex-wrap: nowrap;
+                gap: 0.3rem;
+                font-size: 0.85rem;
+                min-width: 0;
+            }
+            .wind {
+                min-width: 1.4rem;
+                height: 1.4rem;
+                font-size: 0.65rem;
+            }
+            .name {
+                max-width: 6rem;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .nameplate .badge {
+                font-size: 0.65rem;
+                padding: 0.05rem 0.35rem;
+            }
+            /* The gold wind already marks the dealer. */
+            .nameplate .badge.gold,
+            .backs {
+                display: none;
+            }
+            .score {
+                margin-left: 0;
+            }
+            .hidden-count {
+                --tile-h-xs: 1rem;
+                display: inline-flex;
+                align-items: center;
+                gap: 0.2rem;
+                color: var(--ivory);
+                font-size: 0.75rem;
+                opacity: 0.85;
+            }
+            :host .tiles,
+            :host(.left) .tiles,
+            :host(.right) .tiles {
+                flex-flow: row wrap;
+                margin-left: auto;
+            }
+        }
+        /* Sideways the lanes are narrow: let the badges go to a second line. */
+        @media (pointer: coarse) and (max-height: 32rem) and (orientation: landscape) {
+            .nameplate {
+                flex-wrap: wrap;
+            }
         }
     `,
 })

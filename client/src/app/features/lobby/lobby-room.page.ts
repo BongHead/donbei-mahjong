@@ -231,6 +231,32 @@ import { describeSettings, sameSettings } from './settings-summary';
             gap: 0.5rem;
             padding: 0.35rem 0;
         }
+        @media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+            .room,
+            .side {
+                gap: 0.75rem;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            .seats {
+                margin: 0.75rem 0;
+                gap: 0.5rem;
+            }
+            .seat {
+                padding: 0.5rem 0.6rem;
+            }
+            /* Always in reach, however long the page is. */
+            .actions {
+                position: sticky;
+                bottom: 0;
+                padding: 0.5rem 0;
+                background: var(--ivory);
+            }
+            .actions button {
+                flex: 1;
+            }
+        }
     `,
 })
 export class LobbyRoomPage implements OnInit {

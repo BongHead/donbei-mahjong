@@ -1,6 +1,6 @@
-/* Tile images are 50 × 64 px; every size keeps that ratio. */
+/* Tile images are 50 × 64 px; every size keeps that ratio. Phones set the --tile-h-* variables (styles.scss). */
 :host {
-    --tile-h: 3.5rem;
+    --tile-h: var(--tile-h-md, 3.5rem);
     --tile-w: calc(var(--tile-h) * 50 / 64);
     display: inline-block;
     position: relative;
@@ -19,15 +19,15 @@
 }
 
 :host(.xs) {
-    --tile-h: 1.9rem;
+    --tile-h: var(--tile-h-xs, 1.9rem);
 }
 
 :host(.sm) {
-    --tile-h: 2.35rem;
+    --tile-h: var(--tile-h-sm, 2.35rem);
 }
 
 :host(.lg) {
-    --tile-h: 4.2rem;
+    --tile-h: var(--tile-h-lg, 4.2rem);
 }
 
 .face {

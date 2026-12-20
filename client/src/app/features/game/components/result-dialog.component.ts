@@ -231,6 +231,47 @@ import { MeldGroupComponent } from './meld-group.component';
             align-items: center;
             margin-top: 0.75rem;
         }
+        @media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+            .backdrop {
+                place-items: end stretch;
+            }
+            .dialog {
+                box-sizing: border-box;
+                width: 100%;
+                max-height: 94dvh;
+                border-radius: 0.9rem 0.9rem 0 0;
+                padding-bottom: 0;
+            }
+            h2,
+            h3 {
+                margin: 0.25rem 0;
+                font-size: 1.1rem;
+            }
+            .headline {
+                font-size: 1.2rem;
+            }
+            .standings li {
+                grid-template-columns: 2rem 1fr auto auto;
+                gap: 0.5rem;
+                font-size: 1rem;
+            }
+            .balance {
+                min-width: 6.5rem;
+            }
+            /* Always in reach, however long the result is. */
+            .actions {
+                position: sticky;
+                bottom: 0;
+                flex-wrap: wrap;
+                margin-inline: -1rem;
+                padding: 0.6rem 1rem max(0.6rem, env(safe-area-inset-bottom));
+                background: var(--ivory);
+                box-shadow: 0 -0.3rem 0.6rem rgba(0, 0, 0, 0.08);
+            }
+            .actions button {
+                flex: 1;
+            }
+        }
         @keyframes fade {
             from {
                 opacity: 0;

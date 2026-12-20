@@ -1,0 +1,222 @@
+/* The phone table. It only exists in the page on phones (see DeviceService.isPhone). */
+
+.phone-table {
+    box-sizing: border-box;
+    height: calc(100dvh - var(--header-h, 2.75rem));
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.35rem max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    overflow: hidden;
+    color: var(--ivory);
+    background: var(--felt);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.phone-info {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 1.7rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.phone-info strong {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    font-size: 0.9rem;
+}
+
+.phone-info .timer {
+    min-width: 2rem;
+    font-size: 1.4rem;
+    line-height: 1;
+    text-align: right;
+}
+
+.lanes {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    border-radius: 0.6rem;
+}
+
+.lanes.cdk-drop-list-receiving,
+.lanes.cdk-drop-list-dragging {
+    box-shadow: 0 0 0 2px var(--gold);
+}
+
+.lanes ::ng-deep .cdk-drag-placeholder {
+    display: none;
+}
+
+.lane {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 0.5rem;
+    background: rgba(0, 0, 0, 0.14);
+    border: 1px solid transparent;
+}
+
+.lane.active {
+    border-color: var(--gold);
+    background: rgba(245, 197, 66, 0.14);
+}
+
+/* My own lane only holds discards, so its label goes next to them. */
+.lane.mine {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.lane-label {
+    font-size: 0.75rem;
+    opacity: 0.85;
+}
+
+.phone-me {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+}
+
+.phone-me .nameplate {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9rem;
+}
+
+.phone-me .wind {
+    flex: none;
+}
+
+.phone-me .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.phone-me .badge {
+    font-size: 0.65rem;
+}
+
+.phone-me .tools {
+    gap: 0.3rem;
+}
+
+.phone-me .my-melds,
+.phone-me app-action-bar,
+.phone-me app-player-hand,
+.phone-me .hint {
+    flex-basis: 100%;
+}
+
+.phone-me .hint {
+    text-align: center;
+    font-size: 0.8rem;
+}
+
+@media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+    :host {
+        /* Undo the padding of the page around it (app.ts). */
+        margin: -0.75rem calc(max(0.75rem, env(safe-area-inset-right)) * -1) calc(max(0.75rem, env(safe-area-inset-bottom)) * -1)
+            calc(max(0.75rem, env(safe-area-inset-left)) * -1);
+    }
+
+    .layout.with-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .layout {
+        min-height: 0;
+    }
+
+    .sidebar {
+        position: fixed;
+        inset: var(--header-h, 2.75rem) 0 0;
+        z-index: 15;
+        height: auto;
+        padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .sidebar app-turn-log {
+        max-height: none;
+    }
+
+    .sheet-close {
+        display: block;
+        flex: none;
+        order: 1;
+    }
+}
+
+/* Sideways: the four lanes stand next to each other, above one row of tiles. */
+@media (pointer: coarse) and (max-height: 32rem) and (orientation: landscape) {
+    .phone-table {
+        gap: 0.25rem;
+        padding-block: 0.25rem;
+    }
+
+    .phone-info {
+        min-height: 1.4rem;
+    }
+
+    .lanes {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        align-items: stretch;
+    }
+
+    .lane,
+    .lane.mine {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: 0.25rem;
+    }
+
+    .phone-me {
+        gap: 0.25rem 0.5rem;
+    }
+
+    .phone-me .nameplate {
+        flex: 0 1 auto;
+    }
+
+    .phone-me .my-melds,
+    .phone-me app-action-bar {
+        flex: 0 1 auto;
+    }
+
+    .phone-me .tools {
+        order: 1;
+    }
+
+    .phone-me app-action-bar {
+        margin-left: auto;
+    }
+
+    .phone-me .tools + .my-melds + app-action-bar,
+    .phone-me .tools + app-action-bar {
+        margin-inline: auto;
+    }
+
+    .phone-me .hint {
+        display: none;
+    }
+
+    .phone-me app-player-hand {
+        order: 2;
+    }
+}

@@ -1,93 +1,186 @@
 @if (view(); as view) {
     <div class="layout" [class.with-sidebar]="sidebarOpen()">
-        <div class="table" [class.my-turn]="store.isMyTurn()">
-            @for (position of opponents; track position) {
-                <app-seat-panel
-                    [class]="'area-' + position"
-                    [seat]="view.seats[seatAt(position)]"
-                    [seatIndex]="seatAt(position)"
-                    [dealer]="view.dealerSeat"
-                    [position]="position"
-                    [active]="view.activeSeat === seatAt(position) && view.phase !== 'handOver' && view.phase !== 'matchOver'"
-                />
-            }
-
-            <div
-                class="area-center center"
-                cdkDropList
-                [id]="discardZoneId"
-                [cdkDropListEnterPredicate]="canDropOnTable"
-                (cdkDropListDropped)="droppedOnTable($event)"
-            >
-                @for (position of pondOrder; track position) {
-                    <app-discard-pond
-                        [class]="'pond pond-' + position"
-                        [tiles]="view.seats[seatAt(position)].discards"
-                        [claimableId]="claimableId()"
-                    />
-                }
-                <div class="info">
-                    <span class="hand-number">{{ 'game.hand' | t: { n: view.handNumber, total: view.handsPerMatch } }}</span>
-                    <span class="wall">{{ 'game.wall' | t: { count: view.wallRemaining } }}</span>
+        @if (device.isPhone()) {
+            <div class="phone-table" [class.my-turn]="store.isMyTurn()">
+                <div class="phone-info">
+                    <span>{{ 'game.hand' | t: { n: view.handNumber, total: view.handsPerMatch } }}</span>
+                    <span>{{ 'game.wall' | t: { count: view.wallRemaining } }}</span>
+                    <strong aria-live="polite">{{ statusText() }}</strong>
                     @if (store.secondsLeft() !== null && view.phase !== 'handOver' && view.phase !== 'matchOver') {
                         <span class="timer" [class.urgent]="store.secondsLeft()! <= 5" role="timer">{{ store.secondsLeft() }}</span>
                     }
-                    <span class="status" aria-live="polite">{{ statusText() }}</span>
                 </div>
-            </div>
 
-            <div class="area-bottom me">
-                <div class="me-row">
+                <!-- One lane per player, in playing order: who they are, their melds and their discards. -->
+                <div
+                    class="lanes"
+                    cdkDropList
+                    [id]="discardZoneId"
+                    [cdkDropListEnterPredicate]="canDropOnTable"
+                    (cdkDropListDropped)="droppedOnTable($event)"
+                >
+                    @for (position of laneOrder; track position) {
+                        <section
+                            class="lane"
+                            [class.mine]="position === 'bottom'"
+                            [class.active]="view.activeSeat === seatAt(position) && view.phase !== 'handOver' && view.phase !== 'matchOver'"
+                        >
+                            @if (position === 'bottom') {
+                                <span class="lane-label">{{ 'game.myDiscards' | t }}</span>
+                            } @else {
+                                <app-seat-panel
+                                    [seat]="view.seats[seatAt(position)]"
+                                    [seatIndex]="seatAt(position)"
+                                    [dealer]="view.dealerSeat"
+                                    [position]="position"
+                                />
+                            }
+                            <app-discard-pond [tiles]="view.seats[seatAt(position)].discards" [claimableId]="claimableId()" />
+                        </section>
+                    }
+                </div>
+
+                <div class="phone-me">
                     @if (me(); as me) {
                         <div class="nameplate">
                             <span class="wind" [class.dealer]="view.dealerSeat === view.mySeat">{{ myWindKey() | t }}</span>
-                            <strong>{{ me.displayName }}</strong>
-                            @if (view.dealerSeat === view.mySeat) {
-                                <span class="badge gold">{{ 'game.dealer' | t }}</span>
-                            }
+                            <strong class="name">{{ me.displayName }}</strong>
+                            <span class="score" [class.neg]="me.points < 0">{{ me.points | number }}</span>
                             @if (me.ting) {
                                 <span class="badge ok">{{ 'game.ready' | t }}</span>
                             }
-                            <span class="score" [class.neg]="me.points < 0" [title]="'points.label' | t">{{ me.points | number }}</span>
                         </div>
-                        <div class="my-melds">
-                            @for (meld of me.melds; track $index) {
-                                <app-meld-group [meld]="meld" size="md" />
-                            }
+                        <div class="tools">
+                            <button class="small" (click)="store.sortHand()">{{ 'game.sort' | t }}</button>
+                            <button class="small" (click)="sidebarOpen.set(true)">{{ 'game.scoreboard' | t }}</button>
+                            <button class="small" (click)="leaveTable()">{{ 'common.leave' | t }}</button>
                         </div>
+                        @if (me.melds.length) {
+                            <div class="my-melds">
+                                @for (meld of me.melds; track $index) {
+                                    <app-meld-group [meld]="meld" size="md" />
+                                }
+                            </div>
+                        }
                     }
-                    <div class="tools">
-                        <button class="small" (click)="store.sortHand()">{{ 'game.sort' | t }}</button>
-                        <button class="small" (click)="sidebarOpen.set(!sidebarOpen())">{{ 'game.scoreboard' | t }}</button>
-                        <button class="small" (click)="leaveTable()">{{ 'common.leave' | t }}</button>
+                    <app-action-bar
+                        [legal]="view.legalActions"
+                        [claimable]="view.claimableTile?.tile ?? null"
+                        [disabled]="store.pending()"
+                        [tingMode]="tingMode()"
+                        [earnsFan]="view.rules.kouPai"
+                        (act)="act($event)"
+                        (tingModeChange)="tingMode.set($event)"
+                    />
+                    @if (store.isMyTurn() && !tingMode()) {
+                        <p class="hint">{{ (me()?.ting ? 'game.lockedHint' : 'game.tapHint') | t }}</p>
+                    }
+                    <app-player-hand
+                        [hand]="view.myHand"
+                        [order]="store.handOrder()"
+                        [drawnTile]="view.myDrawnTile"
+                        [playable]="playable()"
+                        [dimmed]="store.isMyTurn()"
+                        [touch]="true"
+                        [phone]="true"
+                        (discard)="discard($event)"
+                        (reorder)="store.moveInHand($event.from, $event.to)"
+                    />
+                </div>
+            </div>
+        } @else {
+            <div class="table" [class.my-turn]="store.isMyTurn()">
+                @for (position of opponents; track position) {
+                    <app-seat-panel
+                        [class]="'area-' + position"
+                        [seat]="view.seats[seatAt(position)]"
+                        [seatIndex]="seatAt(position)"
+                        [dealer]="view.dealerSeat"
+                        [position]="position"
+                        [active]="view.activeSeat === seatAt(position) && view.phase !== 'handOver' && view.phase !== 'matchOver'"
+                    />
+                }
+
+                <div
+                    class="area-center center"
+                    cdkDropList
+                    [id]="discardZoneId"
+                    [cdkDropListEnterPredicate]="canDropOnTable"
+                    (cdkDropListDropped)="droppedOnTable($event)"
+                >
+                    @for (position of pondOrder; track position) {
+                        <app-discard-pond
+                            [class]="'pond pond-' + position"
+                            [tiles]="view.seats[seatAt(position)].discards"
+                            [claimableId]="claimableId()"
+                        />
+                    }
+                    <div class="info">
+                        <span class="hand-number">{{ 'game.hand' | t: { n: view.handNumber, total: view.handsPerMatch } }}</span>
+                        <span class="wall">{{ 'game.wall' | t: { count: view.wallRemaining } }}</span>
+                        @if (store.secondsLeft() !== null && view.phase !== 'handOver' && view.phase !== 'matchOver') {
+                            <span class="timer" [class.urgent]="store.secondsLeft()! <= 5" role="timer">{{ store.secondsLeft() }}</span>
+                        }
+                        <span class="status" aria-live="polite">{{ statusText() }}</span>
                     </div>
                 </div>
-                <app-action-bar
-                    [legal]="view.legalActions"
-                    [claimable]="view.claimableTile?.tile ?? null"
-                    [disabled]="store.pending()"
-                    [tingMode]="tingMode()"
-                    [earnsFan]="view.rules.kouPai"
-                    (act)="act($event)"
-                    (tingModeChange)="tingMode.set($event)"
-                />
-                <app-player-hand
-                    [hand]="view.myHand"
-                    [order]="store.handOrder()"
-                    [drawnTile]="view.myDrawnTile"
-                    [playable]="playable()"
-                    [dimmed]="store.isMyTurn()"
-                    (discard)="discard($event)"
-                    (reorder)="store.moveInHand($event.from, $event.to)"
-                />
-                @if (store.isMyTurn() && !store.pending()) {
-                    <p class="hint">{{ (me()?.ting ? 'game.lockedHint' : 'game.discardHint') | t }}</p>
-                }
+
+                <div class="area-bottom me">
+                    <div class="me-row">
+                        @if (me(); as me) {
+                            <div class="nameplate">
+                                <span class="wind" [class.dealer]="view.dealerSeat === view.mySeat">{{ myWindKey() | t }}</span>
+                                <strong>{{ me.displayName }}</strong>
+                                @if (view.dealerSeat === view.mySeat) {
+                                    <span class="badge gold">{{ 'game.dealer' | t }}</span>
+                                }
+                                @if (me.ting) {
+                                    <span class="badge ok">{{ 'game.ready' | t }}</span>
+                                }
+                                <span class="score" [class.neg]="me.points < 0" [title]="'points.label' | t">{{ me.points | number }}</span>
+                            </div>
+                            <div class="my-melds">
+                                @for (meld of me.melds; track $index) {
+                                    <app-meld-group [meld]="meld" size="md" />
+                                }
+                            </div>
+                        }
+                        <div class="tools">
+                            <button class="small" (click)="store.sortHand()">{{ 'game.sort' | t }}</button>
+                            <button class="small" (click)="sidebarOpen.set(!sidebarOpen())">{{ 'game.scoreboard' | t }}</button>
+                            <button class="small" (click)="leaveTable()">{{ 'common.leave' | t }}</button>
+                        </div>
+                    </div>
+                    <app-action-bar
+                        [legal]="view.legalActions"
+                        [claimable]="view.claimableTile?.tile ?? null"
+                        [disabled]="store.pending()"
+                        [tingMode]="tingMode()"
+                        [earnsFan]="view.rules.kouPai"
+                        (act)="act($event)"
+                        (tingModeChange)="tingMode.set($event)"
+                    />
+                    <app-player-hand
+                        [hand]="view.myHand"
+                        [order]="store.handOrder()"
+                        [drawnTile]="view.myDrawnTile"
+                        [playable]="playable()"
+                        [dimmed]="store.isMyTurn()"
+                        [touch]="device.isTouch()"
+                        (discard)="discard($event)"
+                        (reorder)="store.moveInHand($event.from, $event.to)"
+                    />
+                    @if (store.isMyTurn() && !store.pending()) {
+                        <p class="hint">{{ (me()?.ting ? 'game.lockedHint' : device.isTouch() ? 'game.tapHint' : 'game.discardHint') | t }}</p>
+                    }
+                </div>
             </div>
-        </div>
+        }
 
         @if (sidebarOpen()) {
             <aside class="sidebar card">
+                <!-- Phones only: there it covers the table. -->
+                <button class="sheet-close" (click)="sidebarOpen.set(false)">{{ 'common.close' | t }}</button>
                 <app-scoreboard [view]="view" />
                 <app-turn-log [log]="store.log()" [view]="view" />
             </aside>

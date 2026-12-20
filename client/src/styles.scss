@@ -203,3 +203,58 @@ a {
     white-space: nowrap;
     border: 0;
 }
+
+/* Phones, upright or sideways. The condition is PHONE_QUERY in core/services/device.service.ts. */
+@media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+    :root {
+        /* A hand is two rows of 7 tiles, as wide as the screen allows. */
+        --tile-h-lg: min(4.2rem, ((100vw - 1rem) / 7 - 4px) * 64 / 50);
+        --tile-h-md: 2rem;
+        --tile-h-sm: 1.45rem;
+        --tile-h-xs: 1.5rem;
+    }
+
+    html {
+        /* No pull-to-refresh in the middle of a game. */
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    .card {
+        padding: 1rem;
+    }
+
+    /* Big enough to hit with a thumb. */
+    button {
+        min-height: 2.75rem;
+        touch-action: manipulation;
+    }
+
+    button.small {
+        min-height: 2.25rem;
+        padding-inline: 0.7rem;
+    }
+
+    input:not([type='checkbox']),
+    select {
+        box-sizing: border-box;
+        min-height: 2.75rem;
+        /* Below 16px, iPhones zoom in on the field. */
+        font-size: 1rem;
+    }
+
+    input[type='checkbox'] {
+        width: 1.35rem;
+        height: 1.35rem;
+    }
+}
+
+/* Sideways, the hand fits in one row of 14. */
+@media (pointer: coarse) and (max-height: 32rem) and (orientation: landscape) {
+    :root {
+        --tile-h-lg: min(3.7rem, ((100vw - 4rem) / 14 - 4px) * 64 / 50);
+        --tile-h-md: 1.7rem;
+        --tile-h-sm: 1.55rem;
+        --tile-h-xs: 1.55rem;
+    }
+}

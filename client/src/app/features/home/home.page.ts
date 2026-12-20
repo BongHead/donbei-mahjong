@@ -135,6 +135,19 @@ const VISIBILITY_KEYS: Record<LobbyVisibility, TranslationKey> = { public: 'home
             flex: 1;
             min-width: 0;
         }
+        @media (pointer: coarse) and (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+            .home,
+            .side {
+                gap: 0.75rem;
+            }
+            /* The name gets its own line; the rest sits below it. */
+            .lobby-row {
+                grid-template-columns: auto 1fr auto;
+            }
+            .lobby-row div {
+                grid-column: 1 / -1;
+            }
+        }
     `,
 })
 export class HomePage implements OnInit, OnDestroy {
