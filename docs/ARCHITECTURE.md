@@ -9,7 +9,7 @@ is built.
 |---|---|
 | **The server is authoritative** | All game logic lives in a pure TypeScript engine on the server. The client renders a per-player *view* and sends *intents*. It never decides whether a move is legal: the server sends the list of legal actions with every update. |
 | **4 human players per table** | Lobbies have exactly 4 seats, and a game starts only when all 4 are filled and ready. The `Seat` abstraction leaves room for bots later. |
-| **No database yet** | Every piece of stored data goes through repository interfaces with in-memory implementations. Moving to a database later means swapping providers, nothing else. A server restart wipes all data. |
+| **Optional database** | Every piece of stored data goes through repository interfaces. With `MONGODB_URI` set they're backed by MongoDB, otherwise by in-memory maps that a restart wipes. |
 | **Accounts, friends, lobby browser** | REST for request/response data. Socket.IO for anything real-time: presence, lobby updates, game. |
 | **Same repo layout as LOG3900-102** | `client/` (Angular), `server/` (NestJS), `common/` (shared types only, no logic), root-level lint and format config. |
 | **Rules will keep changing** | Each win condition and each fan is its own small module behind a common interface. Ambiguous rules are flags in `RuleConfig`. |
@@ -64,7 +64,7 @@ flowchart LR
     GW[Socket.IO gateways<br/>presence / lobby / game]
     SVC[Domain services<br/>Auth, Friends, Presence, Lobby, GameManager]
     ENG[[Game engine<br/>pure TS, no Nest]]
-    REPO[(In-memory repositories<br/>Users, Sessions, Friends, Matches)]
+    REPO[(Repositories: MongoDB or in memory<br/>Users, Sessions, Friends, Matches)]
     REST --> SVC
     GW --> SVC
     SVC --> ENG
@@ -161,10 +161,11 @@ The server is split into feature modules instead of one large `AppModule`.
 server/app/
 ├── main.ts                             Loads server/.env, /api prefix, CORS
 ├── app.module.ts                       Imports the feature modules below
-├── persistence/                        ← the "database" for now (global module)
+├── persistence/                        Storage; picks MongoDB or memory at startup (global module)
 │   ├── models.ts                       User, Session, FriendRequestRecord, Friendship, MatchRecord
 │   ├── repositories.ts                 Repository interfaces + injection tokens
-│   └── in-memory/                      One Map-backed implementation per repository
+│   ├── in-memory/                      One Map-backed implementation per repository
+│   └── mongo/                          The same on MongoDB, plus the connection and indexes
 ├── auth/                               (global module)
 │   ├── auth.controller.ts              POST /auth/register, /auth/login, /auth/logout, GET /auth/me
 │   ├── auth.service.ts                 scrypt hashing, session tokens, SEED_USERS dev accounts
@@ -205,7 +206,7 @@ server/app/
 └── shared/ws-response.ts               Turns handler results/errors into socket acks
 ```
 
-### 5.2 In-memory persistence
+### 5.2 Persistence
 
 ```ts
 // persistence/repositories.ts
@@ -218,8 +219,13 @@ export interface UserRepository {
 }
 ```
 
-- The methods are `async` even though the in-memory versions don't need it. That way the
-  services won't change when a real database comes in.
+- Two implementations behave the same: `in-memory/` (default, used by tests) and `mongo/`
+  (when `MONGODB_URI` is set). One test suite, `repositories.spec.ts`, runs against both.
+- In MongoDB, a record's id is its `_id`. Usernames have a unique lower-case key. Session
+  tokens are stored only as hashes, and MongoDB deletes expired sessions by itself.
+- Nobody waits for the database in the middle of a game: matches are saved after the lobby has
+  reopened. Work nobody waits for goes through `inBackground`, which logs failures instead of
+  letting them stop the server.
 - Stored records:
   - `User { id, username, displayName, passwordHash, passwordSalt, createdAt, stats }`
   - `Session { token, userId, expiresAt }`
@@ -229,7 +235,7 @@ export interface UserRepository {
 - Lobbies and live games are **runtime state**, not persisted. They stay in their services'
   memory and would stay there even with a database.
 - Optional for development: a `SEED_USERS=true` env flag creates 4 test accounts on
-  startup, so a full table can be tested quickly from 4 browser windows.
+  startup (in memory only, never in a database), so a full table can be tested quickly from 4 browser windows.
 
 ### 5.3 Auth
 
@@ -237,7 +243,7 @@ export interface UserRepository {
   password is hashed with `scrypt` and a random salt. No email for now.
 - **Login**: returns an opaque random token (`crypto.randomBytes(32)`) stored in
   `SessionRepository` with an expiry. This is the same approach as LOG3900-102. It's easy
-  to revoke, and since sessions live in memory a restart logs everyone out.
+  to revoke. Without a database, a restart logs everyone out.
 - **HTTP**: `Authorization: Bearer <token>` header, checked by `HttpAuthGuard`.
 - **Socket**: `io(url, { auth: { token } })`. The handshake middleware rejects bad tokens
   before any gateway runs, and every socket handler gets a trusted `socket.data.user`.

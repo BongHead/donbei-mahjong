@@ -1,6 +1,7 @@
 import type { AuthResponse } from '@common/dto/auth.dto.js';
 import { DISPLAY_NAME_MAX_LENGTH, GUEST_USERNAME_PREFIX, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from '@common/dto/auth.dto.js';
 import type { User } from '@app/persistence/models.js';
+import { mongoUri } from '@app/persistence/mongo/mongo-connection.js';
 import { SESSION_REPOSITORY, USER_REPOSITORY, type SessionRepository, type UserRepository } from '@app/persistence/repositories.js';
 import { EMPTY_STATS, toPublicUser } from '@app/users/user-mapper.js';
 import {
@@ -31,7 +32,7 @@ interface Credentials {
     displayName?: string;
 }
 
-/** Development accounts created when SEED_USERS=true (password: password1). */
+/** Development accounts created when SEED_USERS=true (password: password1). Never in a database. */
 export const SEED_USERNAMES = ['test1', 'test2', 'test3', 'test4'];
 const SEED_PASSWORD = 'password1';
 
@@ -44,11 +45,17 @@ export class AuthService implements OnModuleInit {
 
     async onModuleInit(): Promise<void> {
         if (process.env.SEED_USERS !== 'true') return;
+        const logger = new Logger(AuthService.name);
+        if (mongoUri()) {
+            // Their password is public, and in a database they would stay for good.
+            logger.warn('SEED_USERS is ignored when a database is used');
+            return;
+        }
         for (const username of SEED_USERNAMES) {
             if (!(await this.users.findByUsername(username)))
                 await this.register({ username, password: SEED_PASSWORD, displayName: username.replace('test', 'Player ') });
         }
-        new Logger(AuthService.name).warn(`SEED_USERS: created ${SEED_USERNAMES.join(', ')} (password: ${SEED_PASSWORD})`);
+        logger.warn(`SEED_USERS: created ${SEED_USERNAMES.join(', ')} (password: ${SEED_PASSWORD})`);
     }
 
     async register(body: unknown): Promise<AuthResponse> {

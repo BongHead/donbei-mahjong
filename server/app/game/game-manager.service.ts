@@ -5,6 +5,7 @@ import { GameSocketEvents } from '@common/socket-events/game-events.js';
 import { MATCH_REPOSITORY, USER_REPOSITORY, type MatchRepository, type UserRepository } from '@app/persistence/repositories.js';
 import { AppEvents } from '@app/realtime/app-events.js';
 import { RealtimeService } from '@app/realtime/realtime.service.js';
+import { inBackground } from '@app/shared/background.js';
 import { Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Subscription } from 'rxjs';
@@ -63,7 +64,7 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
             timing: this.timing,
             newWall: this.newWall,
             send: (userId, message) => this.realtime.emitToUser(userId, GameSocketEvents.View, message),
-            onFinished: (finished) => void this.onFinished(finished),
+            onFinished: (finished) => this.onFinished(finished),
             onBotError: (error) => this.logger.error(`Bot error: ${error instanceof Error ? error.stack : String(error)}`),
         });
         this.games.set(session.id, session);
@@ -132,21 +133,15 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
         return session;
     }
 
-    private async onFinished(session: GameSession): Promise<void> {
+    private onFinished(session: GameSession): void {
         for (const player of session.players) {
             if (this.gameByUser.get(player.userId) === session.id) this.gameByUser.delete(player.userId);
         }
         setTimeout(() => this.games.delete(session.id), FINISHED_GAME_TTL_MS).unref?.();
 
-        if (session.completed) {
-            try {
-                await this.saveMatch(session);
-            } catch (error) {
-                this.logger.error(`Could not save game ${session.id}: ${String(error)}`);
-            }
-        } else {
-            this.logger.log(`Game ${session.id} abandoned`);
-        }
+        // The lobby opens again right away; it doesn't wait for the database.
+        if (session.completed) inBackground(`save game ${session.id}`, this.saveMatch(session));
+        else this.logger.log(`Game ${session.id} abandoned`);
         const points = Object.fromEntries(SEATS.map((seat) => [session.players[seat].userId, session.pointsOf(seat)]));
         this.events.emit({ type: 'gameEnded', gameId: session.id, lobbyId: session.lobbyId, points });
         for (const player of session.players) if (!player.isBot) this.events.emit({ type: 'statusChanged', userId: player.userId });

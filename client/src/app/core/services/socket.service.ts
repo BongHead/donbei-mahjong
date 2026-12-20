@@ -11,6 +11,8 @@ interface IncomingMessage {
 }
 
 const ACK_TIMEOUT_MS = 10_000;
+/** Wait before connecting again after the server had trouble checking the session. */
+const RETRY_MS = 3000;
 
 /** The one Socket.IO connection, opened while signed in. The dev server proxies /socket.io to the NestJS server. */
 @Injectable({ providedIn: 'root' })
@@ -63,6 +65,8 @@ export class SocketService {
         socket.on('disconnect', () => this.connected.set(false));
         socket.on('connect_error', (error) => {
             if (error.message === 'unauthorized') void this.auth.sessionLost();
+            // Socket.IO only retries by itself when the server can't be reached, not when it refuses the connection.
+            else if (!socket.active) setTimeout(() => this.socket === socket && socket.connect(), RETRY_MS);
         });
         socket.onAny((event: string, payload: unknown) => this.incoming.next({ event, payload }));
         this.socket = socket;

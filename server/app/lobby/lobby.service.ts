@@ -9,6 +9,7 @@ import type { GamePlayer } from '@app/game/game-session.js';
 import { FRIEND_REPOSITORY, USER_REPOSITORY, type FriendRepository, type UserRepository } from '@app/persistence/repositories.js';
 import { AppEvents } from '@app/realtime/app-events.js';
 import { RealtimeService } from '@app/realtime/realtime.service.js';
+import { inBackground } from '@app/shared/background.js';
 import { toPublicUser } from '@app/users/user-mapper.js';
 import {
     BadRequestException,
@@ -16,6 +17,7 @@ import {
     ForbiddenException,
     Inject,
     Injectable,
+    Logger,
     NotFoundException,
     type OnModuleDestroy,
     type OnModuleInit,
@@ -59,6 +61,7 @@ interface Lobby {
 /** Lobbies live only in memory: they are runtime state, not stored data. */
 @Injectable()
 export class LobbyService implements OnModuleInit, OnModuleDestroy {
+    private readonly logger = new Logger(LobbyService.name);
     private readonly lobbies = new Map<string, Lobby>();
     private readonly lobbyByUser = new Map<string, string>();
     private readonly leaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -74,7 +77,7 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
 
     onModuleInit(): void {
         this.subscription = this.events.events$.subscribe((event) => {
-            if (event.type === 'gameEnded') void this.onGameEnded(event.lobbyId, event.points);
+            if (event.type === 'gameEnded') inBackground('reopen a lobby after its game', this.onGameEnded(event.lobbyId, event.points));
             if (event.type === 'userDisconnected') this.onDisconnected(event.userId);
             if (event.type === 'userConnected') this.onReconnected(event.userId);
         });
@@ -360,7 +363,8 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
             setTimeout(() => {
                 this.leaveTimers.delete(userId);
                 const current = this.lobbyForUser(userId);
-                if (current && !current.gameId && !this.realtime.isOnline(userId)) void this.removeMember(current, userId);
+                if (current && !current.gameId && !this.realtime.isOnline(userId))
+                    inBackground('remove a disconnected player', this.removeMember(current, userId));
             }, DISCONNECT_GRACE_MS),
         );
     }
@@ -377,9 +381,14 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         this.leaveTimers.delete(userId);
     }
 
+    /** Tells everyone about a change that has already happened, so a failure here is only logged. */
     private async changed(lobby: Lobby): Promise<void> {
-        this.realtime.emitToRoom(lobbyRoom(lobby.id), LobbyEvents.State, await this.detail(lobby));
         this.realtime.emitToRoom(LIST_ROOM, LobbyEvents.ListChanged);
+        try {
+            this.realtime.emitToRoom(lobbyRoom(lobby.id), LobbyEvents.State, await this.detail(lobby));
+        } catch (error) {
+            this.logger.error(`Could not send the state of lobby ${lobby.id}: ${String(error)}`);
+        }
     }
 
     private status(lobby: Lobby): LobbyStatus {

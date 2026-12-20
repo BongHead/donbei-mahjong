@@ -6,6 +6,7 @@ import { LobbyService } from '@app/lobby/lobby.service.js';
 import { FRIEND_REPOSITORY, type FriendRepository } from '@app/persistence/repositories.js';
 import { AppEvents } from '@app/realtime/app-events.js';
 import { RealtimeService } from '@app/realtime/realtime.service.js';
+import { inBackground } from '@app/shared/background.js';
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { Subscription } from 'rxjs';
 
@@ -25,7 +26,7 @@ export class PresenceService implements OnModuleInit, OnModuleDestroy {
     onModuleInit(): void {
         this.subscription = this.events.events$.subscribe((event) => {
             if (event.type === 'userConnected' || event.type === 'userDisconnected' || event.type === 'statusChanged') {
-                void this.notifyFriends(event.userId);
+                inBackground('tell friends about a status change', this.notifyFriends(event.userId));
             }
         });
     }

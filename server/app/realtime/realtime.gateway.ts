@@ -37,7 +37,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
                     (socket.data as SocketData).userId = user.id;
                     next();
                 })
-                .catch(() => next(new Error('unauthorized')));
+                // The database didn't answer. Not "unauthorized": that would sign the player out.
+                .catch((error: unknown) => {
+                    this.logger.error(`Could not check a session: ${String(error)}`);
+                    next(new Error('unavailable'));
+                });
         });
     }
 

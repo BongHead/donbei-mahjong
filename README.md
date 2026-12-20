@@ -76,7 +76,20 @@ The page and the server can live at different addresses. The page is built with 
 2. In Settings → Secrets and variables → Actions → Variables, add `SERVER_URL` with the server's `https://` address.
 3. In the Actions tab, run **Deploy client to GitHub Pages**. Run it again whenever the page or the server's address changes.
 
-All data is still in the server's memory, so restarting the server erases accounts, lobbies and games.
+Set up a database too (below), or restarting the server erases all accounts. Lobbies and running games are lost on a restart either way.
+
+## Saving data in MongoDB
+
+Without a database, the server keeps everything in memory. To keep accounts, sign-ins, friends and match history, create a (free) MongoDB Atlas cluster and put its connection string in `server/.env`:
+
+```ini
+MONGODB_URI=mongodb+srv://user:password@cluster.example.mongodb.net
+```
+
+- The server creates its database (`dongbei-mahjong`, or `MONGODB_DATABASE`) and indexes by itself.
+- If it can't connect at startup, it stops and says why. The usual cause is that the computer's IP address isn't in Atlas under **Network Access**.
+- `SEED_USERS` is ignored, because the test accounts' password is public.
+- Tests never use this database. To also test the MongoDB code, set `TEST_MONGODB_URI`: it uses a temporary database and deletes it afterwards.
 
 ## Playing as a guest
 
@@ -119,5 +132,5 @@ All 11 milestones in [docs/ARCHITECTURE.md §9](docs/ARCHITECTURE.md#9-implement
 
 Limitations for now:
 
-- **No database.** All data is kept in server memory and is lost when the server restarts. The repositories in `server/app/persistence/` are the place to plug one in.
+- **Lobbies and running games are only in server memory**, so they're lost when the server restarts, even with a database.
 - **Ambiguous rules use defaults.** Each one is a flag listed in [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags).

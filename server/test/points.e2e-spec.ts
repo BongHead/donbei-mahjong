@@ -11,6 +11,7 @@ import { seededRng } from '@app/game/engine/rng.js';
 import { FILLER } from '@app/game/engine/testing/round-builder.js';
 import { createRiggedWall } from '@app/game/engine/wall.js';
 import { WALL_FACTORY } from '@app/game/game-config.js';
+import { MATCH_REPOSITORY } from '@app/persistence/repositories.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
@@ -62,6 +63,9 @@ describe('points (e2e)', () => {
         const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
             .overrideProvider(WALL_FACTORY)
             .useValue(dealerWinsWall)
+            // A database that never answers: the lobby has to reopen after a match without waiting for it.
+            .overrideProvider(MATCH_REPOSITORY)
+            .useValue({ save: () => new Promise(() => undefined) })
             .compile();
         app = moduleRef.createNestApplication();
         app.setGlobalPrefix('api');

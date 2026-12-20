@@ -222,7 +222,12 @@ describe('full game flow (e2e)', () => {
         }
         expect(history).toHaveLength(1);
         expect(history[0].hands).toHaveLength(2);
-        const profile = await api<UserProfile>(`/users/${players[1].id}`, { token: players[0].token });
-        expect(profile.body.stats.matchesPlayed).toBe(1);
+        let matchesPlayed = 0;
+        while (matchesPlayed === 0 && Date.now() - start < 4000) {
+            const profile = await api<UserProfile>(`/users/${players[1].id}`, { token: players[0].token });
+            matchesPlayed = profile.body.stats.matchesPlayed;
+            if (matchesPlayed === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(matchesPlayed).toBe(1);
     });
 });
