@@ -145,6 +145,11 @@ export class GameSession {
         if (seat !== null) this.left[seat] = false;
     }
 
+    /** Ends the game early. Does nothing if it is already over. */
+    close(): void {
+        this.finish();
+    }
+
     /** Stops all timers. */
     dispose(): void {
         if (this.timer) clearTimeout(this.timer);

@@ -26,8 +26,6 @@ import type { Subscription } from 'rxjs';
 export const LOBBY_SEATS = 4;
 /** A lobby member who disconnects keeps their seat this long (page reloads, flaky connections). */
 const DISCONNECT_GRACE_MS = 20_000;
-/** A lobby nobody is in stays this long, so the players who left or lost their connection can come back. */
-const EMPTY_LOBBY_TTL_MS = 5 * 60 * 1000;
 const BOT_NAMES = ['Lao Wang', 'Cui Hua', 'Da Zhuang', 'Er Ya', 'Tie Zhu', 'Xiao Fang'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
@@ -48,8 +46,6 @@ interface Lobby {
     bots: Map<string, string>;
     /** Players who left or lost their connection (not the ones who were kicked). They can come back. */
     pastMembers: Set<string>;
-    /** Runs while no human is in the lobby. */
-    closeTimer: ReturnType<typeof setTimeout> | null;
     settings: LobbySettings;
     /**
      * Points by user id, for everyone who has played here. They carry over from match to match, survive leaving and
@@ -87,7 +83,6 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
     onModuleDestroy(): void {
         this.subscription?.unsubscribe();
         for (const timer of this.leaveTimers.values()) clearTimeout(timer);
-        for (const lobby of this.lobbies.values()) if (lobby.closeTimer) clearTimeout(lobby.closeTimer);
     }
 
     lobbyOf(userId: string): { id: string; code: string; visibility: LobbyVisibility } | null {
@@ -113,7 +108,6 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
             ready: [false, false, false, false],
             bots: new Map(),
             pastMembers: new Set(),
-            closeTimer: null,
             settings,
             points: new Map(),
             gameId: null,
@@ -138,9 +132,6 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         // Checked again: someone else may have taken the seat in the meantime.
         const free = this.freeSeatFor(lobby, userId);
 
-        if (this.humansIn(lobby).length === 0) lobby.hostId = userId;
-        if (lobby.closeTimer) clearTimeout(lobby.closeTimer);
-        lobby.closeTimer = null;
         lobby.seats[free] = userId;
         lobby.ready[free] = false;
         lobby.pastMembers.delete(userId);
@@ -251,7 +242,7 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
             .map((lobby) => ({ lobby, rejoin: this.canRejoin(lobby, userId) }))
             .filter(({ lobby, rejoin }) => {
                 if (rejoin) return true;
-                if (lobby.gameId || this.humansIn(lobby).length === 0) return false;
+                if (lobby.gameId) return false;
                 return lobby.visibility === 'public' || (lobby.visibility === 'friends' && friendIds.has(lobby.hostId));
             });
         entries.sort((a, b) => Number(b.rejoin) - Number(a.rejoin) || b.lobby.createdAt - a.lobby.createdAt);
@@ -317,21 +308,22 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         this.events.emit({ type: 'statusChanged', userId });
 
         const remaining = this.humansIn(lobby);
-        if (remaining.length === 0) this.closeUnlessRejoined(lobby);
-        else if (lobby.hostId === userId) {
+        if (remaining.length === 0) return this.close(lobby);
+        if (lobby.hostId === userId) {
             lobby.hostId = remaining[0];
             lobby.ready[lobby.seats.indexOf(remaining[0])] = false;
         }
         await this.changed(lobby);
     }
 
-    /** Nobody is here any more: close the lobby unless someone comes back. A running game has to end first. */
-    private closeUnlessRejoined(lobby: Lobby): void {
-        if (lobby.gameId || lobby.closeTimer) return;
-        lobby.closeTimer = setTimeout(() => {
-            this.lobbies.delete(lobby.id);
-            this.realtime.emitToRoom(LIST_ROOM, LobbyEvents.ListChanged);
-        }, EMPTY_LOBBY_TTL_MS);
+    /**
+     * Only bots are left (or nobody): the lobby closes, and so does its game. A player who is only disconnected during a
+     * game still has their seat, so the lobby stays open for them until the game ends.
+     */
+    private close(lobby: Lobby): void {
+        this.lobbies.delete(lobby.id);
+        if (lobby.gameId) this.games.close(lobby.gameId);
+        this.realtime.emitToRoom(LIST_ROOM, LobbyEvents.ListChanged);
     }
 
     private async leaveIfInLobby(userId: string): Promise<void> {
@@ -356,8 +348,7 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         for (const member of this.humansIn(lobby)) {
             if (!this.realtime.isOnline(member)) await this.removeMember(lobby, member);
         }
-        if (this.humansIn(lobby).length === 0) this.closeUnlessRejoined(lobby);
-        await this.changed(lobby);
+        if (this.lobbies.has(lobbyId)) await this.changed(lobby);
     }
 
     private onDisconnected(userId: string): void {

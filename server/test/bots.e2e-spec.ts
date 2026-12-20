@@ -166,9 +166,31 @@ describe('bots and rejoining (e2e)', () => {
         expect(await listFor(ann)).toEqual([]);
     });
 
-    it('keeps an empty lobby for the people who were in it', async () => {
+    it('closes the lobby and its game as soon as only bots are left', async () => {
+        await lobbyOf(ben, LobbyEvents.AddBot);
+        ben.view = undefined;
+        expect((await emit(ben, LobbyEvents.Start)).ok).toBe(true);
+        await waitFor(() => !!ben.view);
+        const { gameId } = ben.view!;
+
         await emit(ben, LobbyEvents.Leave);
-        expect((await listFor(ben))[0]).toMatchObject({ code, rejoin: true });
-        expect((await lobbyOf(ben, LobbyEvents.Join, { code })).host.id).toBe(ben.id);
+        expect(await listFor(ben)).toEqual([]);
+        expect(await emit(ben, LobbyEvents.Join, { code })).toEqual({ ok: false, error: 'No lobby with that code' });
+        const { version } = ben.view!;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        // The bots stopped playing.
+        expect(ben.view!.version).toBe(version);
+        expect(ben.view!.gameId).toBe(gameId);
+    });
+
+    it('keeps the lobby open for a player who is only disconnected', async () => {
+        const settings = { handsPerMatch: 8, discardSeconds: null, claimSeconds: null };
+        const lobby = await lobbyOf(ben, LobbyEvents.Create, { name: 'Solo', visibility: 'private', settings });
+        for (let i = 0; i < 3; i++) await lobbyOf(ben, LobbyEvents.AddBot);
+        expect((await emit(ben, LobbyEvents.Start)).ok).toBe(true);
+        ben.socket.disconnect();
+        await connect(ben);
+        expect((await listFor(ben))[0]).toMatchObject({ code: lobby.code, rejoin: true, status: 'inGame' });
+        await emit(ben, LobbyEvents.Leave);
     });
 });

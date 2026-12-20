@@ -76,7 +76,7 @@ Points: wins and losses move points between players, as described in [docs/RULES
 
 Bots: the host can fill any empty seat with **Add a bot**, so one person is enough to play. Bots are always ready, have their own points, and only know what a player in their seat can see.
 
-Leaving and rejoining: if a player loses their connection or goes to another page, a bot takes over after 3 seconds. **Leave** hands the seat to a bot right away. Either way, the lobby is highlighted at the top of that player's lobby list, and **Rejoin** gives them their seat and points back. A lobby with no people left in it closes after 5 minutes. A running game that nobody comes back to is dropped after 5 minutes.
+Leaving and rejoining: if a player loses their connection or goes to another page, a bot takes over after 3 seconds. **Leave** hands the seat to a bot right away. Either way, the lobby is highlighted at the top of that player's lobby list, and **Rejoin** gives them their seat and points back. When only bots are left in a lobby, it closes right away, together with its game. Someone who is only disconnected during a game still counts as being there, until the game ends or everyone has been away for 5 minutes.
 
 Controls at the table:
 

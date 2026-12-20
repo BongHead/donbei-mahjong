@@ -173,7 +173,7 @@ Points are play money that only exists inside a lobby.
 - After each hand, the payments from [§7](#7-scoring) move between the players: what one
   player pays, another receives. No points are created or lost.
 - Points **carry over from match to match** for as long as the lobby exists. They disappear
-  when the lobby closes (5 minutes after the last person leaves). A new lobby always starts from its own starting points.
+  when the lobby closes (when the last person leaves). A new lobby always starts from its own starting points.
 - A player who leaves and rejoins the same lobby keeps their points. Someone who joins later
   starts with the starting points.
 - Bots have points like everyone else. When a bot plays for someone who is away, it wins and

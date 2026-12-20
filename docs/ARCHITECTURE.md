@@ -389,7 +389,9 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
   connection, not the ones who were kicked). `GET /lobbies` marks lobbies they can return to with
   `rejoin: true` and lists them first, even private ones or ones that are playing. During a game,
   only its own players can come in. Leaving hands the seat to a bot; `lobby:join` gives it back.
-- **Closing**: a lobby with no people in it closes after 5 min.
+- **Closing**: a lobby closes as soon as no people are left in it, and takes its running game with
+  it (unsaved). A player who is disconnected during a game keeps their seat, so the lobby stays
+  open for them until the game ends or is abandoned (§5.5).
 - **Playing again**: after a match the lobby stays open with ready checks cleared. The
   match-over screen has Play again (ready) and Start the next match (host), and the
   `game:started` event takes everyone to the new game.

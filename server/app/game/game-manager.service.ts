@@ -105,6 +105,11 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
         this.gameByUser.delete(userId);
     }
 
+    /** Stops a game before its end, without saving it. */
+    close(gameId: string): void {
+        this.games.get(gameId)?.close();
+    }
+
     /** Whether the user has a seat in this running game. */
     hasSeat(userId: string, gameId: string): boolean {
         const session = this.games.get(gameId);
