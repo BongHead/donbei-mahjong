@@ -29,7 +29,10 @@
                                 "input": "public"
                             }
                         ],
-                        "styles": ["src/styles.scss"]
+                        "styles": ["src/styles.scss"],
+                        "define": {
+                            "SERVER_URL": "''"
+                        }
                     },
                     "configurations": {
                         "production": {

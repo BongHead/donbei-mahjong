@@ -1,4 +1,5 @@
 import { AuthService } from '@app/auth/auth.service.js';
+import { clientOrigins } from '@app/shared/client-origins.js';
 import { Logger } from '@nestjs/common';
 import { WebSocketGateway, type OnGatewayConnection, type OnGatewayDisconnect, type OnGatewayInit } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
@@ -9,7 +10,7 @@ export interface SocketData {
     userId: string;
 }
 
-export const SOCKET_CORS = { origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:4200' };
+export const SOCKET_CORS = { origin: clientOrigins() };
 
 /**
  * Owns the single Socket.IO connection each browser tab opens. The token from `io(url, { auth: { token } })` is

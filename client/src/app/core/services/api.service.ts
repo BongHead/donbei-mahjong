@@ -6,10 +6,8 @@ import type { AuthResponse, GuestRequest, LoginRequest, RegisterRequest, Upgrade
 import type { LobbyDetail, LobbyListEntry } from '@common/lobby/lobby';
 import type { FriendRequest } from '@common/social/friends';
 import type { PublicUser, UserProfile } from '@common/social/user';
+import { API_BASE } from '@app/core/server-url';
 import { firstValueFrom, type Observable } from 'rxjs';
-
-/** Base path for REST calls. In development, `proxy.conf.json` forwards it to the NestJS server. */
-export const API_BASE = '/api';
 
 /** Typed REST calls. The auth interceptor adds the token. */
 @Injectable({ providedIn: 'root' })

@@ -454,6 +454,13 @@ class-validator, plus the engine's own legality check.
 
 ## 6. Client
 
+### 6.0 Server address
+
+`SERVER_URL` (a build-time constant, set by `define` in `angular.json` or `ng build --define`) says where the server is.
+It's empty by default, which means the page's own address: the dev server forwards `/api` and `/socket.io` to
+port 3000. The GitHub Pages workflow (`.github/workflows/deploy-client.yml`) fills it in. On the server side,
+`CLIENT_ORIGIN` lists the pages allowed to call the API, separated by commas.
+
 ### 6.1 Folder structure
 
 ```

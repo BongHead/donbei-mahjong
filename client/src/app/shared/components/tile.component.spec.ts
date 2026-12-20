@@ -22,14 +22,14 @@ describe('TileComponent', () => {
 
     it('shows the image for the tile kind, with its name as alt text', async () => {
         const image = (await render(11)).querySelector('img');
-        expect(image?.getAttribute('src')).toBe('/tiles/tiao-3.png');
+        expect(image?.getAttribute('src')).toBe('tiles/tiao-3.png');
         expect(image?.getAttribute('alt')).toBe('3 Bamboo');
     });
 
     it('uses the expected file names for honors', async () => {
-        expect((await render(27)).querySelector('img')?.getAttribute('src')).toBe('/tiles/wind-east.png');
-        expect((await render(31)).querySelector('img')?.getAttribute('src')).toBe('/tiles/dragon-red.png');
-        expect((await render(33)).querySelector('img')?.getAttribute('src')).toBe('/tiles/dragon-white.png');
+        expect((await render(27)).querySelector('img')?.getAttribute('src')).toBe('tiles/wind-east.png');
+        expect((await render(31)).querySelector('img')?.getAttribute('src')).toBe('tiles/dragon-red.png');
+        expect((await render(33)).querySelector('img')?.getAttribute('src')).toBe('tiles/dragon-white.png');
     });
 
     it('has an image file name for every tile kind', () => {

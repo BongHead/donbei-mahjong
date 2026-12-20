@@ -2,6 +2,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
 import type { Ack } from '@common/socket-events/payloads';
 import { Observable, Subject, filter, map, share } from 'rxjs';
 import { io, type Socket } from 'socket.io-client';
+import { SERVER_ORIGIN } from '../server-url';
 import { AuthService } from './auth.service';
 
 interface IncomingMessage {
@@ -51,7 +52,8 @@ export class SocketService {
     }
 
     private connect(token: string): void {
-        const socket = io({ auth: { token }, transports: ['websocket'] });
+        // An empty address would be read as a URL, so pass undefined for "same address as the page".
+        const socket = io(SERVER_ORIGIN || undefined, { auth: { token }, transports: ['websocket'] });
         let connectedBefore = false;
         socket.on('connect', () => {
             this.connected.set(true);

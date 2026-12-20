@@ -51,6 +51,33 @@ The Angular dev server sends `/api` and `/socket.io` requests to port 3000 (see 
 
 Server settings come from environment variables, or from `server/.env` if it exists. Copy `server/.env.example` to start.
 
+## Hosting: page on GitHub Pages, server on your PC
+
+The page and the server can live at different addresses. The page is built with the server's address in it, and the server only accepts API calls from the pages listed in `CLIENT_ORIGIN`.
+
+**Server** (your PC, or any machine with Node):
+
+1. In `server/.env`, set `SEED_USERS=false` and `CLIENT_ORIGIN=https://<your-name>.github.io`.
+2. Build and start it. Unlike `npm start`, this doesn't restart when files change:
+
+   ```powershell
+   npm --prefix server run build
+   ```
+
+   ```powershell
+   npm --prefix server run start:prod
+   ```
+
+3. Give it a public `https://` address that stays the same, for example with [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel): `tailscale funnel 3000`. GitHub Pages uses HTTPS, so browsers refuse a plain `http://` server.
+
+**Page** (GitHub Pages):
+
+1. In the repository, open Settings → Pages and set Source to **GitHub Actions**. On GitHub's free plan, Pages needs a public repository.
+2. In Settings → Secrets and variables → Actions → Variables, add `SERVER_URL` with the server's `https://` address.
+3. In the Actions tab, run **Deploy client to GitHub Pages**. Run it again whenever the page or the server's address changes.
+
+All data is still in the server's memory, so restarting the server erases accounts, lobbies and games.
+
 ## Playing as a guest
 
 On the sign-in page, **Play as guest** (with an optional nickname) starts playing right away, without an account. Guests can create and join lobbies and play full matches. They can't add friends, and once a guest signs out, there's no way back into that account. On the profile page, a guest can pick a username and password to turn it into a regular account. They keep their stats and stay in their current lobby or game.

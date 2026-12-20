@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { TileKind } from '@common/tiles/tile';
 import { TILE_LABELS } from '@common/tiles/tile-consts';
 
-/** Folder (under client/public) holding one image per tile kind, named by `TILE_LABELS[kind].asset`. */
-export const TILE_IMAGE_DIR = '/tiles';
+/** Folder (under client/public) holding one image per tile kind, named by `TILE_LABELS[kind].asset`. Relative, so it works under any base path. */
+export const TILE_IMAGE_DIR = 'tiles';
 
 /** One mahjong tile, face up (`kind` set) or face down (`kind` null). */
 @Component({

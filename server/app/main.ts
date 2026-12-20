@@ -1,21 +1,15 @@
+import '@app/load-env.js';
 import { AppModule } from '@app/app.module.js';
+import { clientOrigins } from '@app/shared/client-origins.js';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 const DEFAULT_PORT = 3000;
-const DEFAULT_CLIENT_ORIGIN = 'http://localhost:4200';
-
-// Load server/.env when it exists (local development settings such as SEED_USERS).
-try {
-    process.loadEnvFile();
-} catch {
-    // No .env file: use the real environment.
-}
 
 async function bootstrap(): Promise<void> {
     const app = await NestFactory.create(AppModule);
     app.setGlobalPrefix('api');
-    app.enableCors({ origin: process.env.CLIENT_ORIGIN ?? DEFAULT_CLIENT_ORIGIN });
+    app.enableCors({ origin: clientOrigins() });
 
     const port = Number(process.env.PORT ?? DEFAULT_PORT);
     await app.listen(port);
