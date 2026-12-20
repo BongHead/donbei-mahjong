@@ -36,6 +36,6 @@ import { TileComponent } from '@app/shared/components/tile.component';
 })
 export class MeldGroupComponent {
     readonly meld = input.required<MeldView>();
-    readonly size = input<'sm' | 'md'>('sm');
+    readonly size = input<'xs' | 'sm' | 'md'>('sm');
     protected readonly backs = [0, 1, 2, 3];
 }

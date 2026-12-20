@@ -1,30 +1,21 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { LegalAction, PlayerAction } from '@common/game/actions';
 import type { GameEvent } from '@common/game/game-events';
-import type { MeldView } from '@common/game/meld';
 import type { PlayerView, SeatView } from '@common/game/player-view';
 import type { Seat } from '@common/game/seat';
 import { GameSocketEvents } from '@common/socket-events/game-events';
 import type { GameViewMessage } from '@common/socket-events/payloads';
 import type { TileId } from '@common/tiles/tile';
-import { TILE_LABELS } from '@common/tiles/tile-consts';
 import { NotificationService } from '@app/core/services/notification.service';
 import { SocketService } from '@app/core/services/socket.service';
 import { SoundService } from '@app/core/services/sound.service';
-import { I18nService } from '@app/core/i18n/i18n.service';
-import type { TranslationKey } from '@app/core/i18n/translations';
 import { Subscription } from 'rxjs';
+import { addToLog, type LogHand } from './game-log';
 import { mergeHandOrder, sortedHandOrder } from './hand-order';
 
 /** Where a seat sits on screen, relative to the player: bottom is always "me". */
 export type TablePosition = 'bottom' | 'right' | 'top' | 'left';
 const POSITIONS: TablePosition[] = ['bottom', 'right', 'top', 'left'];
-const LOG_LIMIT = 40;
-
-export interface LogEntry {
-    id: number;
-    text: string;
-}
 
 /** Holds the server's view of one game for this page. Never decides anything itself: it only shows and sends. */
 @Injectable()
@@ -32,10 +23,8 @@ export class GameStore {
     private readonly socket = inject(SocketService);
     private readonly notifications = inject(NotificationService);
     private readonly sound = inject(SoundService);
-    private readonly i18n = inject(I18nService);
     /** Socket listeners for the current game. Replaced when the next match starts on the same page. */
     private subscription = new Subscription();
-    private logId = 0;
     private gameId: string | null = null;
 
     readonly view = signal<PlayerView | null>(null);
@@ -43,7 +32,8 @@ export class GameStore {
     readonly handOrder = signal<TileId[]>([]);
     /** An action was sent and its result hasn't arrived yet. */
     readonly pending = signal(false);
-    readonly log = signal<LogEntry[]>([]);
+    /** Newest hand first. Starts empty after a page reload: the server only sends new events. */
+    readonly log = signal<LogHand[]>([]);
     readonly now = signal(Date.now());
 
     readonly mySeat = computed(() => this.view()?.mySeat ?? 0);
@@ -164,7 +154,8 @@ export class GameStore {
         );
         this.view.set(view);
         this.playSounds(events, previous, view);
-        for (const event of events) this.addLog(event);
+        const hand = { number: view.handNumber, dealer: view.dealerSeat };
+        this.log.update((log) => events.reduce((next, event) => addToLog(next, event, hand), log));
     }
 
     private playSounds(events: GameEvent[], previous: PlayerView | null, view: PlayerView): void {
@@ -178,35 +169,6 @@ export class GameStore {
             (view.legalActions.some((action) => action.type === 'hu') && !previous?.legalActions.some((a) => a.type === 'hu'))
         ) {
             this.sound.play('turn');
-        }
-    }
-
-    private addLog(event: GameEvent): void {
-        const text = this.describe(event);
-        if (!text) return;
-        this.log.update((log) => [{ id: this.logId++, text }, ...log].slice(0, LOG_LIMIT));
-    }
-
-    private describe(event: GameEvent): string | null {
-        const t = (key: TranslationKey, params: Record<string, string | number> = {}) => this.i18n.t(key, params);
-        const meld = (view: MeldView) => t(`game.meld.${view.type}` as TranslationKey);
-        switch (event.type) {
-            case 'handStarted':
-                return t('game.event.handStarted', { n: event.handNumber, name: this.nameOf(event.dealer) });
-            case 'discarded':
-                return t('game.event.discarded', { name: this.nameOf(event.seat), tile: TILE_LABELS[event.tile.kind][this.i18n.language()] });
-            case 'claimed':
-                return t('game.event.claimed', { name: this.nameOf(event.seat), meld: meld(event.meld) });
-            case 'declared':
-                return t('game.event.declared', { name: this.nameOf(event.seat), meld: meld(event.meld) });
-            case 'tingDeclared':
-                return t('game.event.ting', { name: this.nameOf(event.seat) });
-            case 'won':
-                return event.result.wins.map((win) => t('game.result.wins', { name: this.nameOf(win.winner) })).join(' ');
-            case 'drawGame':
-                return t('game.result.draw');
-            default:
-                return null;
         }
     }
 }

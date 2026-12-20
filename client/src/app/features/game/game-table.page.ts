@@ -14,6 +14,7 @@ import { DISCARD_ZONE_ID, HAND_LIST_ID, PlayerHandComponent } from './components
 import { ResultDialogComponent } from './components/result-dialog.component';
 import { ScoreboardComponent } from './components/scoreboard.component';
 import { SeatPanelComponent } from './components/seat-panel.component';
+import { TurnLogComponent } from './components/turn-log.component';
 import { LobbyStore } from '@app/features/lobby/lobby.store';
 import { GameStore, type TablePosition } from './game.store';
 
@@ -33,6 +34,7 @@ import { GameStore, type TablePosition } from './game.store';
         ActionBarComponent,
         ResultDialogComponent,
         ScoreboardComponent,
+        TurnLogComponent,
     ],
     templateUrl: './game-table.page.html',
     styleUrl: './game-table.page.scss',

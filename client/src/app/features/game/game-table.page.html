@@ -88,12 +88,7 @@
         @if (sidebarOpen()) {
             <aside class="sidebar card">
                 <app-scoreboard [view]="view" />
-                <h3>{{ 'game.log' | t }}</h3>
-                <ol class="log">
-                    @for (entry of store.log(); track entry.id) {
-                        <li>{{ entry.text }}</li>
-                    }
-                </ol>
+                <app-turn-log [log]="store.log()" [view]="view" />
             </aside>
         }
     </div>

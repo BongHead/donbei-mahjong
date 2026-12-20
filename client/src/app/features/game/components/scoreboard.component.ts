@@ -19,7 +19,7 @@ import { TranslatePipe } from '@app/core/i18n/i18n.service';
                 <tr>
                     <th scope="col">#</th>
                     @for (seat of view().seats; track $index) {
-                        <th scope="col" [class.me]="$index === view().mySeat">{{ seat.displayName }}</th>
+                        <th scope="col" [class.me]="$index === view().mySeat" [title]="seat.displayName">{{ seat.displayName }}</th>
                     }
                 </tr>
             </thead>
@@ -52,6 +52,8 @@ import { TranslatePipe } from '@app/core/i18n/i18n.service';
     styles: `
         table {
             width: 100%;
+            /* Equal columns: long names wrap instead of making the table scroll sideways. */
+            table-layout: fixed;
             border-collapse: collapse;
             font-size: 0.85rem;
         }
@@ -65,12 +67,18 @@ import { TranslatePipe } from '@app/core/i18n/i18n.service';
             padding: 0.2rem 0.3rem;
             text-align: right;
             border-bottom: 1px solid var(--line);
-            max-width: 5rem;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+        thead th {
+            font-size: 0.75rem;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            vertical-align: bottom;
+        }
         th:first-child {
+            width: 2.8rem;
             text-align: left;
         }
         .me {

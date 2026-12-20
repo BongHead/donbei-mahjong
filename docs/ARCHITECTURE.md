@@ -489,7 +489,8 @@ client/src/app/
 │   │       ├── discard-pond            A seat's discards, claimable tile highlighted
 │   │       ├── action-bar              Hu / Gang / Peng / Chi (+ picker) / special sets / 听 / Pass
 │   │       ├── result-dialog           Hand result (fan, payments, revealed hands), match over, play again
-│   │       └── scoreboard              Per-hand score changes, totals and points
+│   │       ├── scoreboard              Per-hand score changes, totals and points
+│   │       └── turn-log                Moves with their tiles, grouped by hand (built by game-log.ts)
 │   └── profile/profile.page.ts         Stats and recent matches
 └── shared/
     ├── components/tile.component.ts    One tile: its image from public/tiles, or a CSS face-down back
