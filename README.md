@@ -1,0 +1,91 @@
+# Dongbei Mahjong (东北麻将)
+
+A web-based, 4-player Dongbei mahjong game. The server holds all of the game logic; the browser displays the game and sends the player's moves.
+
+| Folder | What it is |
+| --- | --- |
+| [`client/`](client) | Angular 21 web app |
+| [`server/`](server) | NestJS 12 server (REST + Socket.IO); the game engine lives here |
+| [`common/`](common) | Types and constants shared by both apps (no logic) |
+| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md) and [game rules](docs/RULES.md) |
+
+## Requirements
+
+- Node.js 24 (24.14 or newer)
+- npm 10 or newer. **npm 9 fails to install these projects.** If `npm -v` shows 9.x, run `npm install -g npm@11`, or prefix installs with `npx npm@11`.
+
+## Getting started
+
+Install dependencies in each app:
+
+```powershell
+cd server; npm ci; cd ..
+cd client; npm ci; cd ..
+```
+
+Run both in development, in two terminals:
+
+```powershell
+cd server; npm start      # http://localhost:3000/api (restarts on change)
+```
+
+```powershell
+cd client; npm start      # http://localhost:4200
+```
+
+The Angular dev server sends `/api` and `/socket.io` requests to port 3000 (see `client/proxy.conf.json`), so the browser only needs `localhost:4200`.
+
+## Useful scripts
+
+| | `server/` | `client/` |
+| --- | --- | --- |
+| Dev server | `npm start` | `npm start` |
+| Build | `npm run build` | `npm run build` |
+| Unit tests | `npm test` | `npm test` |
+| E2E tests | `npm run test:e2e` | — |
+| Lint | `npm run lint` | `npm run lint` |
+| Type check | `npm run typecheck` | (part of `build`) |
+| Format | `npm run format` | `npm run format` |
+
+Server settings come from environment variables, or from `server/.env` if it exists. Copy `server/.env.example` to start.
+
+## Playing as a guest
+
+On the sign-in page, **Play as guest** (with an optional nickname) starts playing right away, without an account. Guests can create and join lobbies and play full matches. They can't add friends, and once a guest signs out, there's no way back into that account. On the profile page, a guest can pick a username and password to turn it into a regular account. They keep their stats and stay in their current lobby or game.
+
+Guests are also a quick way to fill a test table: use 4 tabs and click **Play as guest** in each.
+
+## Trying a 4-player game on one computer
+
+1. Put `SEED_USERS=true` in `server/.env`. The server then creates `test1` … `test4` (password `password1`) every time it starts.
+2. Open 4 browser tabs at http://localhost:4200. **Each tab has its own sign-in**, because the session is kept per tab. Sign in as a different test account in each.
+3. In one tab, create a lobby. In the others, join it from the list or with its code, then click **I’m ready**. The host clicks **Start game**.
+
+Lobby settings: when creating a lobby, and later in the lobby room (host only), you can set:
+
+- hands per match;
+- starting points (1000 by default);
+- time per turn and time to claim a discard (each can be **No limit**);
+- the house rules from [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags): who pays on a discard win, several winners on one tile, fan cap, self-draw bonus, robbing a kong, declaring ready, and the open-door / single-wait / dealer options.
+
+Changing settings clears everyone's ready check. With no time limit, a disconnected player still auto-plays after a few seconds.
+
+Points: wins and losses move points between players, as described in [docs/RULES.md §8.1](docs/RULES.md#81-points). When a match ends, players can click **Play again** and the host can start the next match without leaving the table. Points carry over until the lobby closes, which happens when the last player leaves. If a player runs out, the match ends right away and everyone goes back to the starting points for the next one. Changing the starting points also resets everyone's points.
+
+Controls at the table:
+
+- **Discard**: double-click a tile, or drag it onto the table.
+- **Rearrange your hand**: drag tiles within it. **Sort** puts them back in order. Only you see your order.
+- **Hu / Gang / Peng / Chi / Pass**: buttons appear only when the server says the move is legal. Chi with several possible pairs asks which one.
+- **First turn**: holding 中发白 or 东南西北 shows a button to lay them down.
+- If a player disconnects, their turns play themselves after a few seconds. Signing in again sends them back to the table.
+
+## Status
+
+All 11 milestones in [docs/ARCHITECTURE.md §9](docs/ARCHITECTURE.md#9-implementation-plan) are implemented. That covers accounts, friends with live presence, lobbies (public, friends-only, or code-only), the full game with timers and reconnection, scoring per [docs/RULES.md](docs/RULES.md), match history and stats, and an English/中文 interface with sound.
+
+Limitations for now:
+
+- **No database.** All data is kept in server memory and is lost when the server restarts. The repositories in `server/app/persistence/` are the place to plug one in.
+- **No bots.** A game needs 4 people.
+- **Ambiguous rules use defaults.** Each one is a flag listed in [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags).

@@ -1,0 +1,3 @@
+{
+    "recommendations": ["esbenp.prettier-vscode", "dbaeumer.vscode-eslint", "Angular.ng-template", "editorconfig.editorconfig", "orta.vscode-jest"]
+}

@@ -1,26 +1,60 @@
-# Angular specific
-/dist/
-/out-tsc/
-/tmp/
-/coverage/
-/e2e/test-output/
-/.angular/
-.angular/
+# Patterns have no leading slash, so they apply to client/, server/ and common/ alike.
 
-# Node modules and dependency files
-/node_modules/
+# Environment variables and secrets (commit .env.example instead)
+.env
+.env.*
+*.env
+.envrc
+!.env.example
 
-# Environment files
-/.env
+# Dependencies
+node_modules/
 
-# Angular CLI and build artefacts
-/.angular-cli.json
-/.ng/
-
-# TypeScript cache
+# Compiled output
+dist/
+tmp/
+out-tsc/
+bazel-out/
 *.tsbuildinfo
 
+# Angular
+.angular/
+.angular-cli.json
+.ng/
+.sass-cache/
+connect.lock
+typings/
+
+# Tests
+coverage/
+e2e/test-output/
+__screenshots__/
+
+# IDEs and editors
+.idea/
+.vs/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.history/
+
+# Visual Studio Code (shared settings are committed)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+
 # Logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# System files
+.DS_Store
+Thumbs.db

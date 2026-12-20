@@ -1,0 +1,33 @@
+/** Variant flags for ambiguous rules. See docs/RULES.md §9. */
+export interface RuleConfig {
+    multipleWinners: 'closestOnly' | 'all';
+    allowRobKong: boolean;
+    anGangOpensDoor: boolean;
+    specialSetOpensDoor: boolean;
+    specialSetCountsAsTriplet: boolean;
+    singleWaitIncludesEdge: boolean;
+    discardPayment: 'discarderOnly' | 'allPay' | 'discarderDouble';
+    selfDrawFan: number;
+    losersGangsScore: boolean;
+    /** null = no cap. */
+    maxFan: number | null;
+    dealerKeepsOnDraw: boolean;
+    handsPerMatch: number;
+    requireTing: boolean;
+}
+
+export const DEFAULT_RULE_CONFIG: Readonly<RuleConfig> = {
+    multipleWinners: 'closestOnly',
+    allowRobKong: true,
+    anGangOpensDoor: false,
+    specialSetOpensDoor: true,
+    specialSetCountsAsTriplet: false,
+    singleWaitIncludesEdge: true,
+    discardPayment: 'discarderOnly',
+    selfDrawFan: 0,
+    losersGangsScore: false,
+    maxFan: null,
+    dealerKeepsOnDraw: true,
+    handsPerMatch: 8,
+    requireTing: false,
+};

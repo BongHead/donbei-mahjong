@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/coverage
+**/.angular
+*.ico
+.gitkeep
+package-lock.json

@@ -1,0 +1,65 @@
+/* Tile images are 50 × 64 px; every size keeps that ratio. */
+:host {
+    --tile-h: 3.5rem;
+    --tile-w: calc(var(--tile-h) * 50 / 64);
+    display: inline-block;
+    position: relative;
+    width: var(--tile-w);
+    height: var(--tile-h);
+    border-radius: calc(var(--tile-h) * 0.08);
+    box-shadow:
+        0 0.1rem 0 #cfc5a8,
+        0 0.15rem 0.25rem rgba(0, 0, 0, 0.35);
+    user-select: none;
+    flex: none;
+    transition:
+        transform 120ms ease,
+        box-shadow 120ms ease,
+        opacity 120ms ease;
+}
+
+:host(.xs) {
+    --tile-h: 1.9rem;
+}
+
+:host(.sm) {
+    --tile-h: 2.35rem;
+}
+
+:host(.lg) {
+    --tile-h: 4.2rem;
+}
+
+.face {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    /* Stops the browser's own image drag from fighting the CDK drag-and-drop. */
+    pointer-events: none;
+    -webkit-user-drag: none;
+}
+
+:host(.back) {
+    background: linear-gradient(160deg, #2f8a5f 0%, #1c5e3e 100%);
+    border: 1px solid #154d33;
+    box-sizing: border-box;
+    box-shadow:
+        inset 0 -0.18rem 0 #12422b,
+        0 0.12rem 0.2rem rgba(0, 0, 0, 0.35);
+}
+
+:host(.rotated) {
+    transform: rotate(90deg);
+    margin: 0 calc((var(--tile-h) - var(--tile-w)) / 2);
+}
+
+:host(.highlight) {
+    box-shadow:
+        0 0 0 0.2rem #f5c542,
+        0 0.2rem 0.4rem rgba(0, 0, 0, 0.4);
+}
+
+:host(.dim) {
+    opacity: 0.45;
+}
