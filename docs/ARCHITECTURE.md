@@ -250,7 +250,8 @@ export interface UserRepository {
 - **Guest**: `POST /auth/guest` creates a temporary account (username `guest_<6 hex>`, name "Guest 1234"
   or a chosen nickname) with a random, unknowable password and a 24-hour session. Guests can create and join
   lobbies and play. They can't send friend requests, and they don't appear in search or as friend targets.
-  Signing out loses the account. `POST /auth/upgrade` turns a guest into a regular account in place (same id, so
+  Signing out deletes the account, and an hourly cleanup deletes guests whose session has expired; either way they
+  leave their lobby and game first (a bot plays on). Finished matches stay in the other players' history. `POST /auth/upgrade` turns a guest into a regular account in place (same id, so
   stats, lobby and current game carry over; the token stays valid). Regular usernames can't start with `guest_`.
 - One active game per user. Several tabs are allowed for browsing, but game updates go to
   every socket in the user's room.

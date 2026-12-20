@@ -46,6 +46,7 @@ export class MongoConnection implements OnModuleDestroy {
 async function createIndexes(db: Db): Promise<void> {
     await Promise.all([
         db.collection('users').createIndex({ usernameKey: 1 }, { unique: true }),
+        db.collection('users').createIndex({ createdAt: 1 }, { partialFilterExpression: { isGuest: true } }),
         // MongoDB deletes sessions by itself once they expire.
         db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
         db.collection('friendRequests').createIndex({ fromUserId: 1, status: 1 }),

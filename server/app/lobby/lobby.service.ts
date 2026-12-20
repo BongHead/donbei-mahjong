@@ -78,6 +78,7 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
     onModuleInit(): void {
         this.subscription = this.events.events$.subscribe((event) => {
             if (event.type === 'gameEnded') inBackground('reopen a lobby after its game', this.onGameEnded(event.lobbyId, event.points));
+            if (event.type === 'guestLeft') inBackground('remove a guest who signed out', this.leaveIfInLobby(event.userId));
             if (event.type === 'userDisconnected') this.onDisconnected(event.userId);
             if (event.type === 'userConnected') this.onReconnected(event.userId);
         });

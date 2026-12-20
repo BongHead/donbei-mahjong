@@ -23,7 +23,7 @@ const SALT_BYTES = 16;
 const TOKEN_BYTES = 32;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Guests can't sign back in, so their session is their account: keep it for a day. */
-const GUEST_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+export const GUEST_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const GUEST_ID_BYTES = 3;
 
 interface Credentials {

@@ -35,6 +35,11 @@ export class RealtimeService {
         return this.socketsByUser.has(userId);
     }
 
+    /** Closes every connection of the user. */
+    disconnectUser(userId: string): void {
+        this.server?.in(userRoom(userId)).disconnectSockets(true);
+    }
+
     emitToUser(userId: string, event: string, payload?: unknown): void {
         this.server?.to(userRoom(userId)).emit(event, payload);
     }

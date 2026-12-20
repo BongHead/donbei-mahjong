@@ -19,6 +19,10 @@ export interface UserRepository {
     /** Usernames or display names containing `query`, case-insensitive. */
     search(query: string, limit: number): Promise<User[]>;
     update(id: string, patch: Partial<Omit<User, 'id'>>): Promise<User>;
+    /** Guests created before this time (ISO format). */
+    findGuestsCreatedBefore(time: string): Promise<User[]>;
+    /** Deletes the user only if they are (still) a guest. Returns whether they were. */
+    deleteGuest(id: string): Promise<boolean>;
 }
 
 export interface SessionRepository {

@@ -93,7 +93,7 @@ MONGODB_URI=mongodb+srv://user:password@cluster.example.mongodb.net
 
 ## Playing as a guest
 
-On the sign-in page, **Play as guest** (with an optional nickname) starts playing right away, without an account. Guests can create and join lobbies and play full matches. They can't add friends, and once a guest signs out, there's no way back into that account. On the profile page, a guest can pick a username and password to turn it into a regular account. They keep their stats and stay in their current lobby or game.
+On the sign-in page, **Play as guest** (with an optional nickname) starts playing right away, without an account. Guests can create and join lobbies and play full matches. They can't add friends. A guest account is deleted when the guest signs out, or after a day if they just close the page. On the profile page, a guest can pick a username and password to turn it into a regular account. They keep their stats and stay in their current lobby or game.
 
 Guests are also a quick way to fill a test table: use 4 tabs and click **Play as guest** in each.
 

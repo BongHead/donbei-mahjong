@@ -110,6 +110,20 @@ describe.each(storages)('storage: %s', (_name, open) => {
         await expect(users.update('nobody', { displayName: 'X' })).rejects.toThrow('No user nobody');
     });
 
+    it('finds old guests, and deletes guests but never regular users', async () => {
+        const { users } = storage;
+        const old = await users.create({ ...user('guest_old'), isGuest: true, createdAt: '2026-12-01T00:00:00.000Z' });
+        await users.create({ ...user('guest_new'), isGuest: true, createdAt: '2026-12-19T00:00:00.000Z' });
+        const member = await users.create({ ...user('member'), createdAt: '2026-11-01T00:00:00.000Z' });
+        expect(await users.findGuestsCreatedBefore('2026-12-10T00:00:00.000Z')).toEqual([old]);
+
+        expect(await users.deleteGuest(old.id)).toBe(true);
+        expect(await users.deleteGuest(old.id)).toBe(false);
+        expect(await users.findById(old.id)).toBeNull();
+        expect(await users.deleteGuest(member.id)).toBe(false);
+        expect(await users.findById(member.id)).toEqual(member);
+    });
+
     it('keeps sessions until they expire or are deleted', async () => {
         const { sessions } = storage;
         const expiresAt = Date.now() + 60_000;

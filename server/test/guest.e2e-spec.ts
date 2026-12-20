@@ -4,10 +4,11 @@ import type { PublicUser, UserProfile } from '@common/social/user.js';
 import { LobbyEvents } from '@common/socket-events/lobby-events.js';
 import type { Ack } from '@common/socket-events/payloads.js';
 import { AppModule } from '@app/app.module.js';
+import { USER_REPOSITORY, type UserRepository } from '@app/persistence/repositories.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
-import { io } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
 
 describe('guest play (e2e)', () => {
     let app: INestApplication;
@@ -104,6 +105,48 @@ describe('guest play (e2e)', () => {
         expect(
             (await api('/auth/upgrade', { method: 'POST', token: taken.body.token, body: { username: 'KIM', password: 'password1' } })).status,
         ).toBe(409);
+    });
+
+    it('deletes a guest who signs out, and takes them out of their lobby first', async () => {
+        const users = app.get<UserRepository>(USER_REPOSITORY);
+        const join = async (displayName: string) => {
+            const { token, user } = (await api<AuthResponse>('/auth/guest', { method: 'POST', body: { displayName } })).body;
+            const socket = io(baseUrl, { auth: { token }, transports: ['websocket'], forceNew: true });
+            const player = { token, id: user.id, socket, lobby: undefined as LobbyDetail | undefined };
+            socket.on(LobbyEvents.State, (lobby: LobbyDetail) => (player.lobby = lobby));
+            await new Promise<void>((resolve) => socket.on('connect', resolve));
+            return player;
+        };
+        const emit = (socket: Socket, event: string, payload: object) =>
+            new Promise<Ack<{ lobby: LobbyDetail }>>((resolve) => socket.emit(event, payload, resolve));
+
+        const host = await join('Host');
+        const friend = await join('Friend');
+        const created = await emit(host.socket, LobbyEvents.Create, { name: 'Table', visibility: 'private' });
+        if (!created.ok) throw new Error(created.error);
+        await emit(friend.socket, LobbyEvents.Join, { code: created.lobby.code });
+        for (let i = 0; i < 2; i++) await emit(host.socket, LobbyEvents.AddBot, {});
+        await emit(friend.socket, LobbyEvents.Ready, { ready: true });
+        expect((await emit(host.socket, LobbyEvents.Start, {})).ok).toBe(true);
+
+        const closed = new Promise((resolve) => host.socket.on('disconnect', resolve));
+        expect((await api('/auth/logout', { method: 'POST', token: host.token })).status).toBe(204);
+        await closed;
+        expect(await users.findById(host.id)).toBeNull();
+        expect((await api('/auth/me', { token: host.token })).status).toBe(401);
+
+        // The game goes on for the other player, who is now the host.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(friend.lobby).toMatchObject({ status: 'inGame', host: { id: friend.id } });
+        friend.socket.disconnect();
+    });
+
+    it('keeps the account of a guest who created one, and of regular players', async () => {
+        const guest = (await api<AuthResponse>('/auth/guest', { method: 'POST', body: {} })).body;
+        await api('/auth/upgrade', { method: 'POST', token: guest.token, body: { username: 'keeper', password: 'password1' } });
+        expect((await api('/auth/logout', { method: 'POST', token: guest.token })).status).toBe(204);
+        const login = await api<AuthResponse>('/auth/login', { method: 'POST', body: { username: 'keeper', password: 'password1' } });
+        expect(login.body.user.id).toBe(guest.user.id);
     });
 
     it('does not let anyone register a guest-style username', async () => {

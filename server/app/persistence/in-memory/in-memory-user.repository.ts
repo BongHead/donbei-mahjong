@@ -46,4 +46,12 @@ export class InMemoryUserRepository implements UserRepository {
         this.users.set(id, updated);
         return structuredClone(updated);
     }
+
+    async findGuestsCreatedBefore(time: string): Promise<User[]> {
+        return [...this.users.values()].filter((user) => user.isGuest && user.createdAt < time).map((user) => structuredClone(user));
+    }
+
+    async deleteGuest(id: string): Promise<boolean> {
+        return this.users.get(id)?.isGuest === true && this.users.delete(id);
+    }
 }

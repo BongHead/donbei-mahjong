@@ -57,6 +57,17 @@ export class MongoUserRepository implements UserRepository {
         return user;
     }
 
+    async findGuestsCreatedBefore(time: string): Promise<User[]> {
+        const documents = await this.users.find({ isGuest: true, createdAt: { $lt: time } }).toArray();
+        return documents.flatMap((document) => toUser(document) ?? []);
+    }
+
+    async deleteGuest(id: string): Promise<boolean> {
+        // One step, so a guest who creates an account at this very moment is never deleted.
+        const { deletedCount } = await this.users.deleteOne({ _id: id, isGuest: true });
+        return deletedCount === 1;
+    }
+
     private async rejectTakenName<T>(username: string | undefined, write: () => Promise<T>): Promise<T> {
         try {
             return await write();

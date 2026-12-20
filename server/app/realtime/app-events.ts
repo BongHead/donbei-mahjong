@@ -9,6 +9,8 @@ export type AppEvent =
     | { type: 'userDisconnected'; userId: string }
     /** The user joined or left a lobby or a game. */
     | { type: 'statusChanged'; userId: string }
+    /** A guest signed out or their session expired. Their account is about to be deleted. */
+    | { type: 'guestLeft'; userId: string }
     /** A game finished or was abandoned. `points` is what each player (by user id) has left. */
     | { type: 'gameEnded'; gameId: string; lobbyId: string; points: Record<string, number> };
 
