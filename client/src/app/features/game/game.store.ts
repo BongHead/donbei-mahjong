@@ -63,6 +63,7 @@ export class GameStore {
         const timer = setInterval(() => this.now.set(Date.now()), 250);
         inject(DestroyRef).onDestroy(() => {
             clearInterval(timer);
+            this.goAway();
             this.subscription.unsubscribe();
         });
     }
@@ -139,6 +140,12 @@ export class GameStore {
             next.splice(to, 0, moved);
             return next;
         });
+    }
+
+    /** Tells the server this player left the table page, so a bot plays for them until they come back. */
+    private goAway(): void {
+        const view = this.view();
+        if (view && view.phase !== 'matchOver') void this.socket.request(GameSocketEvents.Away, { gameId: view.gameId });
     }
 
     private async resync(): Promise<void> {

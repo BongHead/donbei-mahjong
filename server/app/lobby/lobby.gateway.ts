@@ -41,6 +41,11 @@ export class LobbyGateway {
         return respond(async () => ({ lobby: await this.lobbies.kick(userIdOf(socket), String(body?.userId)) }));
     }
 
+    @SubscribeMessage(LobbyEvents.AddBot)
+    addBot(@ConnectedSocket() socket: Socket): Promise<LobbyAck> {
+        return respond(async () => ({ lobby: await this.lobbies.addBot(userIdOf(socket)) }));
+    }
+
     @SubscribeMessage(LobbyEvents.UpdateSettings)
     updateSettings(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<LobbyAck> {
         return respond(async () => ({ lobby: await this.lobbies.updateSettings(userIdOf(socket), body) }));

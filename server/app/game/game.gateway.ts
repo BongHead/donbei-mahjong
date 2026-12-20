@@ -30,6 +30,14 @@ export class GameGateway {
         });
     }
 
+    @SubscribeMessage(GameSocketEvents.Away)
+    async away(@ConnectedSocket() socket: Socket, @MessageBody() body: GameIdRequest): Promise<Ack> {
+        return respond(() => {
+            this.games.away(userIdOf(socket), String(body?.gameId));
+            return {};
+        });
+    }
+
     @SubscribeMessage(GameSocketEvents.Ready)
     async ready(@ConnectedSocket() socket: Socket, @MessageBody() body: GameIdRequest): Promise<Ack> {
         return respond(() => {

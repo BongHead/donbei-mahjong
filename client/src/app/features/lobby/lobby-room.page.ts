@@ -10,7 +10,7 @@ import { LobbySettingsFormComponent } from './lobby-settings-form.component';
 import { LobbyStore } from './lobby.store';
 import { describeSettings, sameSettings } from './settings-summary';
 
-/** Waiting room: 4 seats, ready checks, invitations, and the host's Start button. */
+/** Waiting room: 4 seats (players or bots), ready checks, invitations, and the host's Start button. */
 @Component({
     selector: 'app-lobby-room-page',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,7 +35,7 @@ import { describeSettings, sameSettings } from './settings-summary';
                         @for (seat of lobby.seats; track $index) {
                             <li class="seat" [class.empty]="!seat.user" [class.ready]="seat.ready || (seat.user && seat.user.id === lobby.host.id)">
                                 @if (seat.user; as user) {
-                                    <span class="avatar">{{ user.displayName.charAt(0).toUpperCase() }}</span>
+                                    <span class="avatar">{{ seat.isBot ? '🤖' : user.displayName.charAt(0).toUpperCase() }}</span>
                                     <span class="name">
                                         {{ user.displayName }}
                                         @if (user.id === me()?.id) {
@@ -47,15 +47,22 @@ import { describeSettings, sameSettings } from './settings-summary';
                                     </span>
                                     @if (user.id === lobby.host.id) {
                                         <span class="badge gold">{{ 'lobby.host' | t }}</span>
+                                    } @else if (seat.isBot) {
+                                        <span class="badge">{{ 'common.bot' | t }}</span>
                                     } @else {
                                         <span class="badge" [class.ok]="seat.ready">{{ (seat.ready ? 'lobby.ready' : 'lobby.notReady') | t }}</span>
                                     }
                                     @if (isHost() && user.id !== me()?.id) {
-                                        <button class="small" (click)="store.kick(user.id)">{{ 'lobby.kick' | t }}</button>
+                                        <button class="small" (click)="store.kick(user.id)">
+                                            {{ (seat.isBot ? 'lobby.removeBot' : 'lobby.kick') | t }}
+                                        </button>
                                     }
                                 } @else {
                                     <span class="avatar empty-avatar">?</span>
                                     <span class="name muted">{{ 'lobby.emptySeat' | t }}</span>
+                                    @if (isHost()) {
+                                        <button class="small" (click)="store.addBot()">{{ 'lobby.addBot' | t }}</button>
+                                    }
                                 }
                             </li>
                         }

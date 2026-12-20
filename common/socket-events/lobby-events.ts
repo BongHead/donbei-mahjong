@@ -8,6 +8,8 @@ export enum LobbyEvents {
     Start = 'lobby:start',
     /** Host only: change the settings (payload: LobbySettingsInput). */
     UpdateSettings = 'lobby:updateSettings',
+    /** Host only: fills an empty seat with a bot. Remove it with `Kick`. */
+    AddBot = 'lobby:addBot',
     /** Start/stop receiving ListChanged (the lobby browser page). */
     WatchList = 'lobby:watchList',
     UnwatchList = 'lobby:unwatchList',

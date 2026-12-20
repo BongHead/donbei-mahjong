@@ -179,15 +179,18 @@ server/app/
 │   └── users.controller.ts             Search, profile, match history
 ├── lobby/
 │   ├── lobby.controller.ts             GET /lobbies, /lobbies/current, /lobbies/:code
-│   ├── lobby.gateway.ts                Create, join, leave, ready, kick, invite, settings, start, watch list
+│   ├── lobby.gateway.ts                Create, join, leave, ready, kick, invite, bots, settings, start, watch list
 │   ├── lobby-settings.ts               Validates settings, turns them into the engine's RuleConfig
-│   └── lobby.service.ts                Lobby lifecycle, seats, visibility, points, disconnect grace period
+│   └── lobby.service.ts                Lobby lifecycle, seats, bots, visibility, points, leaving and rejoining
 ├── game/
-│   ├── game.gateway.ts                 game:action, game:resync, game:ready
+│   ├── game.gateway.ts                 game:action, game:resync, game:away, game:ready
 │   ├── games.controller.ts             GET /games/current (rejoin after reload)
 │   ├── game-manager.service.ts         gameId → GameSession, userId → gameId, saves matches + stats
-│   ├── game-session.ts                 One running game: timers, claim-window timing, broadcasting
+│   ├── game-session.ts                 One running game: timers, claim-window timing, bot moves, broadcasting
 │   ├── game-config.ts                  GameTiming + wall factory tokens (overridable in tests)
+│   ├── bot/                            Pure TypeScript, like the engine
+│   │   ├── bot-player.ts               chooseAction(PlayerView) → PlayerAction
+│   │   └── hand-progress.ts            How far a hand is from a legal Dongbei win
 │   └── engine/                         ← PURE TYPESCRIPT, no Nest imports
 │       ├── tiles.ts, notation.ts, rng.ts, wall.ts, hand-analyzer.ts, melds.ts
 │       ├── round-state.ts              RoundState types, dealing
@@ -334,23 +337,41 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
   for animations, logs and sounds. A full snapshot is small (a few KB). Sending it every
   time keeps the client simple and makes reconnecting trivial.
 - **Timers** (lobby settings, defaults): discard 20 s, claim window 8 s. `null` means no
-  limit: no countdown, and only disconnected players are played for automatically.
+  limit: no countdown, and only bots act on their own.
   - On timeout during a turn: discard the drawn tile, or the last tile if the player just
     claimed.
   - On timeout during a claim window: pass.
   - Win and special-set offers are **never** taken automatically.
-- **Disconnect**: the seat stays reserved and timers keep running, so other players are
-  never blocked. When the player reconnects with the same account, they rejoin `game:{id}`
-  and get the current snapshot right away.
-- **Abandon**: **[DEFAULT]** if all 4 players are disconnected for more than 2 min, the
-  game is dropped.
+- **Away players**: when a player disconnects, leaves the table page (`game:away`) or leaves the
+  lobby, a bot plays their seat (§5.6), so nobody is ever blocked. After a disconnect it waits
+  3 s first, long enough for a page reload.
+- **Abandon**: **[DEFAULT]** if every human player is away for more than 5 min, the game is
+  dropped.
+- **Coming back**: being online again isn't enough. The bot hands the seat back when the table
+  page loads and sends `game:resync`.
 - When the match ends, a `MatchRecord` is saved and user stats are updated.
 - **Points**: the engine gets the points each player brings in (`stakes`) and tracks the match
   score (net change), so `points = stakes + score`. It limits payments to what a player has and
   ends the match when someone reaches 0. The `gameEnded` event hands the result back to the
   lobby, also when a game is abandoned.
 
-### 5.6 Lobbies and friends
+### 5.6 Bots
+
+- `chooseAction(view: PlayerView)` is a pure function of the **same view a person in that seat
+  gets**. Hidden tiles and the wall order never reach it, so it can't cheat. A test checks that
+  its decision stays the same when every hidden tile is reshuffled.
+- It scores every legal option by the hand it leads to:
+  - the distance to a legal win, where a missing triplet, suit, terminal/honor or open door
+    counts as extra steps;
+  - how many unseen tiles would improve the hand, or win once it is ready;
+  - value: peng peng hu, gangs and first-turn sets;
+  - the risk of the discard, based on opponents' exposed melds, their discards, and how far
+    the wall has run down.
+- A decision takes about 1 ms. Bots wait 1.2 s on their turn so people can follow. They answer
+  claims within the minimum claim window, so their timing gives nothing away.
+- If a bot ever fails to choose, the session plays the time-out move and logs an error.
+
+### 5.7 Lobbies and friends
 
 - `Lobby { id, code (6 chars), name, hostId, visibility: 'public' | 'friends' | 'private', seats: [userId | null] x4, ready: boolean[4], settings, status: 'open' | 'full' | 'inGame' }`
 - **Finding lobbies**: `GET /lobbies` returns lobbies that are public **or** that have a
@@ -362,6 +383,13 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
 - **Points** (RULES.md §8.1): the lobby keeps `points: Map<userId, number>`. Players without an
   entry have `settings.startingPoints`. The map is cleared when the host changes the starting
   points or a player runs out, and goes away with the lobby. It is never stored.
+- **Bots in lobbies**: the host adds one to an empty seat (`lobby:addBot`) and removes it like a
+  player (`lobby:kick`). Bots have ids like `bot:…`, are always ready, and have no user record.
+- **Leaving and rejoining**: a lobby remembers `pastMembers` (people who left or lost their
+  connection, not the ones who were kicked). `GET /lobbies` marks lobbies they can return to with
+  `rejoin: true` and lists them first, even private ones or ones that are playing. During a game,
+  only its own players can come in. Leaving hands the seat to a bot; `lobby:join` gives it back.
+- **Closing**: a lobby with no people in it closes after 5 min.
 - **Playing again**: after a match the lobby stays open with ready checks cleared. The
   match-over screen has Play again (ready) and Start the next match (host), and the
   `game:started` event takes everyone to the new game.
@@ -369,7 +397,7 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
   through `user:{id}` → accept or decline. The friends list shows presence (online / in
   lobby / in game) and has a "join their lobby" button.
 
-### 5.7 API surface
+### 5.8 API surface
 
 **REST** (all under `/api`; everything except register/login requires auth)
 
@@ -404,6 +432,7 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
 | C→S | `lobby:join` / `lobby:leave` | `{ code }` |
 | C→S | `lobby:ready` | `{ ready }` |
 | C→S | `lobby:kick` / `lobby:invite` | `{ userId }` |
+| C→S | `lobby:addBot` | — (host only, not during a game) |
 | C→S | `lobby:updateSettings` | `LobbySettingsInput` (host only, not during a game) |
 | C→S | `lobby:start` | — |
 | S→C | `lobby:state` | `LobbyDetail` |
@@ -411,7 +440,8 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
 | S→C | `lobby:invited` | `{ from, lobbyCode }` |
 | S→C | `game:started` | `{ gameId }` → client goes to `/game/:id` |
 | C→S | `game:action` | `{ gameId, version, action: PlayerAction }` (ack: `{ ok } \| { error }`) |
-| C→S | `game:resync` | `{ gameId }` |
+| C→S | `game:resync` | `{ gameId }` (the player is at the table: takes over from the bot) |
+| C→S | `game:away` | `{ gameId }` (the player left the table page: a bot takes over) |
 | S→C | `game:view` | `{ view: PlayerView, events: GameEvent[] }` |
 | S→C | `game:error` | `{ code, message }` |
 
@@ -438,7 +468,7 @@ client/src/app/
 │   └── guards/auth.guards.ts           authGuard, guestGuard
 ├── features/
 │   ├── auth/auth.page.ts               Sign in and create account (mode from route data)
-│   ├── home/home.page.ts               Lobby browser, create lobby, join by code; sends you back to your game/lobby
+│   ├── home/home.page.ts               Lobby browser (lobbies to rejoin highlighted first), create lobby, join by code
 │   ├── lobby/
 │   │   ├── lobby-room.page.ts          4 seats, points, ready, kick, invite friends, settings, start
 │   │   ├── lobby-settings-form.component.ts  Settings form (create card and lobby room)

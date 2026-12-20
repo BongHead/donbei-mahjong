@@ -1,4 +1,4 @@
-import type { LobbyDetail, LobbySummary } from '@common/lobby/lobby.js';
+import type { LobbyDetail, LobbyListEntry, LobbySummary } from '@common/lobby/lobby.js';
 import { CurrentUser, HttpAuthGuard } from '@app/auth/http-auth.guard.js';
 import type { User } from '@app/persistence/models.js';
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
@@ -9,9 +9,9 @@ import { LobbyService } from './lobby.service.js';
 export class LobbyController {
     constructor(private readonly lobbies: LobbyService) {}
 
-    /** The lobby browser: public lobbies and lobbies hosted by friends. */
+    /** The lobby browser: lobbies to go back to, public lobbies and lobbies hosted by friends. */
     @Get()
-    list(@CurrentUser() user: User): Promise<LobbySummary[]> {
+    list(@CurrentUser() user: User): Promise<LobbyListEntry[]> {
         return this.lobbies.listVisible(user.id);
     }
 

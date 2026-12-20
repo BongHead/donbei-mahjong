@@ -90,6 +90,11 @@ export class LobbyStore {
         await this.send(LobbyEvents.Ready, { ready });
     }
 
+    /** Host only. `kick` removes a bot again. */
+    async addBot(): Promise<void> {
+        await this.send(LobbyEvents.AddBot);
+    }
+
     async kick(userId: string): Promise<void> {
         await this.send(LobbyEvents.Kick, { userId });
     }
@@ -118,7 +123,8 @@ export class LobbyStore {
         const ack = await this.socket.request<{ lobby: LobbyDetail }>(event, payload);
         if (!ack.ok) return this.notifications.error(ack.error);
         this.current.set(ack.lobby);
-        await this.router.navigateByUrl('/lobby');
+        // Coming back to a lobby that is playing leads straight to the table.
+        await this.router.navigateByUrl(ack.lobby.gameId ? `/game/${ack.lobby.gameId}` : '/lobby');
     }
 
     private async send(event: string, payload: unknown = {}): Promise<boolean> {

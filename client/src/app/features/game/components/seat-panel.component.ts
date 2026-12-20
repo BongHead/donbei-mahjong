@@ -28,8 +28,10 @@ import { MeldGroupComponent } from './meld-group.component';
             @if (seat().ting) {
                 <span class="badge ok">{{ 'game.ready' | t }}</span>
             }
-            @if (!seat().connected) {
-                <span class="badge danger">{{ 'game.disconnected' | t }}</span>
+            @if (seat().isBot) {
+                <span class="badge">{{ 'common.bot' | t }}</span>
+            } @else if (!seat().connected) {
+                <span class="badge danger">{{ 'game.away' | t }}</span>
             }
             <span class="score" [class.neg]="seat().points < 0" [title]="'points.label' | t">{{ seat().points | number }}</span>
         </div>

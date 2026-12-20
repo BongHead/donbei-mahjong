@@ -107,6 +107,11 @@ export class GameTablePage {
         if (event.previousContainer.id === HAND_LIST_ID) this.discard(event.item.data);
     }
 
+    /** A bot plays on for the player. The lobby stays at the top of their list, so they can come back. */
+    protected leaveTable(): void {
+        if (confirm(this.i18n.t('game.leaveConfirm'))) void this.lobby.leave();
+    }
+
     protected backToLobby(): void {
         void this.router.navigateByUrl('/lobby');
     }

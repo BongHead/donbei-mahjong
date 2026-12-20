@@ -12,6 +12,7 @@ export interface SeatIdentity {
     userId: string;
     displayName: string;
     connected: boolean;
+    isBot: boolean;
     /** Current points in the lobby. */
     points: number;
 }

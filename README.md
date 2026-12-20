@@ -70,9 +70,13 @@ Lobby settings: when creating a lobby, and later in the lobby room (host only), 
 - time per turn and time to claim a discard (each can be **No limit**);
 - the house rules from [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags): who pays on a discard win, several winners on one tile, fan cap, self-draw bonus, robbing a kong, declaring ready, and the open-door / single-wait / dealer options.
 
-Changing settings clears everyone's ready check. With no time limit, a disconnected player still auto-plays after a few seconds.
+Changing settings clears everyone's ready check.
 
-Points: wins and losses move points between players, as described in [docs/RULES.md §8.1](docs/RULES.md#81-points). When a match ends, players can click **Play again** and the host can start the next match without leaving the table. Points carry over until the lobby closes, which happens when the last player leaves. If a player runs out, the match ends right away and everyone goes back to the starting points for the next one. Changing the starting points also resets everyone's points.
+Points: wins and losses move points between players, as described in [docs/RULES.md §8.1](docs/RULES.md#81-points). When a match ends, players can click **Play again** and the host can start the next match without leaving the table. Points carry over until the lobby closes. If a player runs out, the match ends right away and everyone goes back to the starting points for the next one. Changing the starting points also resets everyone's points.
+
+Bots: the host can fill any empty seat with **Add a bot**, so one person is enough to play. Bots are always ready, have their own points, and only know what a player in their seat can see.
+
+Leaving and rejoining: if a player loses their connection or goes to another page, a bot takes over after 3 seconds. **Leave** hands the seat to a bot right away. Either way, the lobby is highlighted at the top of that player's lobby list, and **Rejoin** gives them their seat and points back. A lobby with no people left in it closes after 5 minutes. A running game that nobody comes back to is dropped after 5 minutes.
 
 Controls at the table:
 
@@ -80,7 +84,6 @@ Controls at the table:
 - **Rearrange your hand**: drag tiles within it. **Sort** puts them back in order. Only you see your order.
 - **Hu / Gang / Peng / Chi / Pass**: buttons appear only when the server says the move is legal. Chi with several possible pairs asks which one.
 - **First turn**: holding 中发白 or 东南西北 shows a button to lay them down.
-- If a player disconnects, their turns play themselves after a few seconds. Signing in again sends them back to the table.
 
 ## Status
 
@@ -89,5 +92,4 @@ All 11 milestones in [docs/ARCHITECTURE.md §9](docs/ARCHITECTURE.md#9-implement
 Limitations for now:
 
 - **No database.** All data is kept in server memory and is lost when the server restarts. The repositories in `server/app/persistence/` are the place to plug one in.
-- **No bots.** A game needs 4 people.
 - **Ambiguous rules use defaults.** Each one is a flag listed in [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags).

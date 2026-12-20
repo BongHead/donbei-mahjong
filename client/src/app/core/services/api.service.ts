@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { HealthResponse } from '@common/api/health';
-import type { CurrentGameResponse, FriendRequestsResponse, FriendsResponse, MatchHistoryEntry } from '@common/dto/api.dto';
+import type { FriendRequestsResponse, FriendsResponse, MatchHistoryEntry } from '@common/dto/api.dto';
 import type { AuthResponse, GuestRequest, LoginRequest, RegisterRequest, UpgradeRequest } from '@common/dto/auth.dto';
-import type { LobbyDetail, LobbySummary } from '@common/lobby/lobby';
+import type { LobbyDetail, LobbyListEntry } from '@common/lobby/lobby';
 import type { FriendRequest } from '@common/social/friends';
 import type { PublicUser, UserProfile } from '@common/social/user';
 import { firstValueFrom, type Observable } from 'rxjs';
@@ -80,16 +80,12 @@ export class ApiService {
         return firstValueFrom(this.http.delete<void>(`${API_BASE}/friends/${encodeURIComponent(userId)}`));
     }
 
-    lobbies(): Promise<LobbySummary[]> {
-        return firstValueFrom(this.http.get<LobbySummary[]>(`${API_BASE}/lobbies`));
+    lobbies(): Promise<LobbyListEntry[]> {
+        return firstValueFrom(this.http.get<LobbyListEntry[]>(`${API_BASE}/lobbies`));
     }
 
     currentLobby(): Promise<{ lobby: LobbyDetail | null }> {
         return firstValueFrom(this.http.get<{ lobby: LobbyDetail | null }>(`${API_BASE}/lobbies/current`));
-    }
-
-    currentGame(): Promise<CurrentGameResponse> {
-        return firstValueFrom(this.http.get<CurrentGameResponse>(`${API_BASE}/games/current`));
     }
 }
 

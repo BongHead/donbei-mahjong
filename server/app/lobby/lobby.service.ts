@@ -1,10 +1,11 @@
 import { DEFAULT_LOBBY_SETTINGS, type LobbySettings } from '@common/lobby/lobby-settings.js';
 import { parseLobbySettings } from './lobby-settings.js';
-import type { LobbyDetail, LobbyStatus, LobbySummary, LobbyVisibility, SeatInfo } from '@common/lobby/lobby.js';
+import type { LobbyDetail, LobbyListEntry, LobbyStatus, LobbySummary, LobbyVisibility, SeatInfo } from '@common/lobby/lobby.js';
 import { LobbyEvents } from '@common/socket-events/lobby-events.js';
 import { GameSocketEvents } from '@common/socket-events/game-events.js';
 import type { CreateLobbyRequest, LobbyInviteMessage } from '@common/socket-events/payloads.js';
 import { GameManager } from '@app/game/game-manager.service.js';
+import type { GamePlayer } from '@app/game/game-session.js';
 import { FRIEND_REPOSITORY, USER_REPOSITORY, type FriendRepository, type UserRepository } from '@app/persistence/repositories.js';
 import { AppEvents } from '@app/realtime/app-events.js';
 import { RealtimeService } from '@app/realtime/realtime.service.js';
@@ -25,6 +26,9 @@ import type { Subscription } from 'rxjs';
 export const LOBBY_SEATS = 4;
 /** A lobby member who disconnects keeps their seat this long (page reloads, flaky connections). */
 const DISCONNECT_GRACE_MS = 20_000;
+/** A lobby nobody is in stays this long, so the players who left or lost their connection can come back. */
+const EMPTY_LOBBY_TTL_MS = 5 * 60 * 1000;
+const BOT_NAMES = ['Lao Wang', 'Cui Hua', 'Da Zhuang', 'Er Ya', 'Tie Zhu', 'Xiao Fang'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
 const NAME_MAX_LENGTH = 40;
@@ -37,8 +41,15 @@ interface Lobby {
     name: string;
     hostId: string;
     visibility: LobbyVisibility;
+    /** User ids and bot ids. */
     seats: (string | null)[];
     ready: boolean[];
+    /** Names of the bots in the lobby, by bot id. */
+    bots: Map<string, string>;
+    /** Players who left or lost their connection (not the ones who were kicked). They can come back. */
+    pastMembers: Set<string>;
+    /** Runs while no human is in the lobby. */
+    closeTimer: ReturnType<typeof setTimeout> | null;
     settings: LobbySettings;
     /**
      * Points by user id, for everyone who has played here. They carry over from match to match, survive leaving and
@@ -76,6 +87,7 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
     onModuleDestroy(): void {
         this.subscription?.unsubscribe();
         for (const timer of this.leaveTimers.values()) clearTimeout(timer);
+        for (const lobby of this.lobbies.values()) if (lobby.closeTimer) clearTimeout(lobby.closeTimer);
     }
 
     lobbyOf(userId: string): { id: string; code: string; visibility: LobbyVisibility } | null {
@@ -83,11 +95,12 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         return lobby ? { id: lobby.id, code: lobby.code, visibility: lobby.visibility } : null;
     }
 
+    /** Creating or joining a lobby leaves the current one, also during a game (a bot plays on). */
     async create(userId: string, request: CreateLobbyRequest): Promise<LobbyDetail> {
-        this.assertNotInGame(userId);
         const name = typeof request?.name === 'string' ? request.name.trim().slice(0, NAME_MAX_LENGTH) : '';
         if (!name) throw new BadRequestException('Give the lobby a name');
         if (!['public', 'friends', 'private'].includes(request.visibility)) throw new BadRequestException('Unknown visibility');
+        const settings = parseLobbySettings(request.settings, DEFAULT_LOBBY_SETTINGS);
         await this.leaveIfInLobby(userId);
 
         const lobby: Lobby = {
@@ -98,7 +111,10 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
             visibility: request.visibility,
             seats: [userId, null, null, null],
             ready: [false, false, false, false],
-            settings: parseLobbySettings(request.settings, DEFAULT_LOBBY_SETTINGS),
+            bots: new Map(),
+            pastMembers: new Set(),
+            closeTimer: null,
+            settings,
             points: new Map(),
             gameId: null,
             createdAt: Date.now(),
@@ -110,28 +126,47 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
     }
 
     async join(userId: string, code: string): Promise<LobbyDetail> {
-        this.assertNotInGame(userId);
         const lobby = this.byCode(code);
         if (lobby.seats.includes(userId)) return this.detail(lobby);
-        if (lobby.gameId) throw new ConflictException('That lobby is already playing');
-        const free = lobby.seats.indexOf(null);
-        if (free === -1) throw new ConflictException('That lobby is full');
-        if (lobby.visibility === 'friends' && !(await this.friends.areFriends(userId, lobby.hostId))) {
+        this.freeSeatFor(lobby, userId);
+        const returning = lobby.pastMembers.has(userId);
+        if (lobby.visibility === 'friends' && !returning && !(await this.friends.areFriends(userId, lobby.hostId))) {
             throw new ForbiddenException('Only friends of the host can join this lobby');
         }
+        this.freeSeatFor(lobby, userId);
         await this.leaveIfInLobby(userId);
+        // Checked again: someone else may have taken the seat in the meantime.
+        const free = this.freeSeatFor(lobby, userId);
+
+        if (this.humansIn(lobby).length === 0) lobby.hostId = userId;
+        if (lobby.closeTimer) clearTimeout(lobby.closeTimer);
+        lobby.closeTimer = null;
         lobby.seats[free] = userId;
         lobby.ready[free] = false;
+        lobby.pastMembers.delete(userId);
+        if (lobby.gameId) this.games.rejoin(userId, lobby.gameId);
         this.enter(userId, lobby);
         await this.changed(lobby);
         return this.detail(lobby);
     }
 
+    /** During a game, a bot takes over the player's seat. They can come back with `join`. */
     async leave(userId: string): Promise<void> {
-        const lobby = this.lobbyForUser(userId);
-        if (!lobby) return;
-        if (lobby.gameId) throw new ConflictException('You can’t leave during a game');
-        await this.removeMember(lobby, userId);
+        await this.leaveIfInLobby(userId);
+    }
+
+    /** The host fills an empty seat with a bot. */
+    async addBot(hostId: string): Promise<LobbyDetail> {
+        const lobby = this.requireHostedLobby(hostId);
+        if (lobby.gameId) throw new ConflictException('Bots can’t be added during a game');
+        const free = this.freeSeatFor(lobby, hostId);
+        const used = new Set(lobby.bots.values());
+        const names = BOT_NAMES.filter((name) => !used.has(name));
+        const id = `bot:${randomUUID()}`;
+        lobby.bots.set(id, names[randomInt(names.length)]);
+        lobby.seats[free] = id;
+        await this.changed(lobby);
+        return this.detail(lobby);
     }
 
     async setReady(userId: string, ready: boolean): Promise<LobbyDetail> {
@@ -144,7 +179,14 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
     async kick(hostId: string, targetId: string): Promise<LobbyDetail> {
         const lobby = this.requireHostedLobby(hostId);
         if (targetId === hostId || !lobby.seats.includes(targetId)) throw new BadRequestException('That player isn’t in your lobby');
-        await this.removeMember(lobby, targetId);
+        if (lobby.gameId) throw new ConflictException('Players can’t be removed during a game');
+        if (lobby.bots.delete(targetId)) {
+            lobby.seats[lobby.seats.indexOf(targetId)] = null;
+            lobby.points.delete(targetId);
+            await this.changed(lobby);
+            return this.detail(lobby);
+        }
+        await this.removeMember(lobby, targetId, false);
         this.realtime.emitToUser(targetId, LobbyEvents.Kicked, { lobbyName: lobby.name });
         return this.detail(lobby);
     }
@@ -173,39 +215,47 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         this.realtime.emitToUser(friendId, LobbyEvents.Invited, message);
     }
 
-    /** The host starts the game once all 4 seats are filled and the other 3 players are ready. */
+    /** The host starts the game once all 4 seats are filled and the other players are ready. Bots always are. */
     async start(hostId: string): Promise<string> {
         const lobby = this.requireHostedLobby(hostId);
         if (lobby.gameId) throw new ConflictException('The game has already started');
         if (lobby.seats.some((seat) => seat === null)) throw new ConflictException('A game needs 4 players');
-        const notReady = lobby.seats.some((member, seat) => member !== hostId && !lobby.ready[seat]);
+        const notReady = lobby.seats.some((member, seat) => member !== hostId && !this.isReady(lobby, seat));
         if (notReady) throw new ConflictException('Everyone has to be ready first');
 
-        const members = await this.users.findManyByIds(lobby.seats as string[]);
-        const session = this.games.createGame({
-            lobbyId: lobby.id,
-            players: members.map((member) => ({ userId: member.id, displayName: member.displayName, points: this.pointsOf(lobby, member.id) })),
-            settings: lobby.settings,
-        });
+        const members = await this.users.findManyByIds(this.humansIn(lobby));
+        const players = lobby.seats
+            .filter((id): id is string => id !== null)
+            .map((id): GamePlayer => {
+                const displayName = lobby.bots.get(id) ?? members.find((member) => member.id === id)?.displayName ?? '?';
+                return { userId: id, displayName, points: this.pointsOf(lobby, id), isBot: lobby.bots.has(id) };
+            });
+        // Someone may have left, or the host may have clicked twice, while the names were loading.
+        if (lobby.gameId || players.length !== LOBBY_SEATS) throw new ConflictException('The lobby changed. Try again');
+        const session = this.games.createGame({ lobbyId: lobby.id, players, settings: lobby.settings });
         lobby.gameId = session.id;
         this.realtime.emitToRoom(lobbyRoom(lobby.id), GameSocketEvents.Started, { gameId: session.id });
         await this.changed(lobby);
         return session.id;
     }
 
-    /** Lobbies the user may see in the browser: public ones, and ones a friend is in. Not started, not full. */
-    async listVisible(userId: string): Promise<LobbySummary[]> {
+    /**
+     * Lobbies the user may see in the browser: first the ones they can go back to (also while a game is running), then
+     * public ones and ones hosted by a friend that haven't started.
+     */
+    async listVisible(userId: string): Promise<LobbyListEntry[]> {
         const friendIds = new Set(
             (await this.friends.listFriendships(userId)).flatMap((friendship) => friendship.userIds).filter((id) => id !== userId),
         );
-        const visible = [...this.lobbies.values()].filter((lobby) => {
-            if (lobby.gameId) return false;
-            if (lobby.visibility === 'public') return true;
-            if (lobby.visibility === 'friends') return friendIds.has(lobby.hostId) || lobby.seats.includes(userId);
-            return lobby.seats.includes(userId);
-        });
-        visible.sort((a, b) => b.createdAt - a.createdAt);
-        return Promise.all(visible.map((lobby) => this.summary(lobby)));
+        const entries = [...this.lobbies.values()]
+            .map((lobby) => ({ lobby, rejoin: this.canRejoin(lobby, userId) }))
+            .filter(({ lobby, rejoin }) => {
+                if (rejoin) return true;
+                if (lobby.gameId || this.humansIn(lobby).length === 0) return false;
+                return lobby.visibility === 'public' || (lobby.visibility === 'friends' && friendIds.has(lobby.hostId));
+            });
+        entries.sort((a, b) => Number(b.rejoin) - Number(a.rejoin) || b.lobby.createdAt - a.lobby.createdAt);
+        return Promise.all(entries.map(async ({ lobby, rejoin }) => ({ ...(await this.summary(lobby)), rejoin })));
     }
 
     async findByCode(code: string): Promise<LobbySummary> {
@@ -222,33 +272,66 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         else this.realtime.leaveRoom(userId, LIST_ROOM);
     }
 
+    private humansIn(lobby: Lobby): string[] {
+        return lobby.seats.filter((id): id is string => id !== null && !lobby.bots.has(id));
+    }
+
+    private isReady(lobby: Lobby, seat: number): boolean {
+        const id = lobby.seats[seat];
+        return id !== null && (lobby.bots.has(id) || lobby.ready[seat]);
+    }
+
+    /** The user is in the lobby, or was and there's still room for them. */
+    private canRejoin(lobby: Lobby, userId: string): boolean {
+        if (lobby.seats.includes(userId)) return true;
+        if (!lobby.pastMembers.has(userId)) return false;
+        return lobby.gameId ? this.games.hasSeat(userId, lobby.gameId) : lobby.seats.includes(null);
+    }
+
+    /** A free seat, or an error saying why the user can't come in. During a game, only its own players can. */
+    private freeSeatFor(lobby: Lobby, userId: string): number {
+        if (!this.lobbies.has(lobby.id)) throw new NotFoundException('That lobby has closed');
+        if (lobby.gameId && !this.games.hasSeat(userId, lobby.gameId)) throw new ConflictException('That lobby is already playing');
+        const free = lobby.seats.indexOf(null);
+        if (free === -1) throw new ConflictException('That lobby is full');
+        return free;
+    }
+
     private enter(userId: string, lobby: Lobby): void {
         this.lobbyByUser.set(userId, lobby.id);
         this.realtime.joinRoom(userId, lobbyRoom(lobby.id));
         this.events.emit({ type: 'statusChanged', userId });
     }
 
-    private async removeMember(lobby: Lobby, userId: string): Promise<void> {
+    /** Frees the user's seat. With `canReturn`, the lobby stays in their list so they can rejoin it. */
+    private async removeMember(lobby: Lobby, userId: string, canReturn = true): Promise<void> {
         const seat = lobby.seats.indexOf(userId);
         if (seat === -1) return;
         lobby.seats[seat] = null;
         lobby.ready[seat] = false;
+        if (canReturn) lobby.pastMembers.add(userId);
+        if (lobby.gameId) this.games.leave(userId);
         this.lobbyByUser.delete(userId);
         this.realtime.leaveRoom(userId, lobbyRoom(lobby.id));
         this.clearLeaveTimer(userId);
         this.events.emit({ type: 'statusChanged', userId });
 
-        const remaining = lobby.seats.filter((member): member is string => member !== null);
-        if (remaining.length === 0) {
-            this.lobbies.delete(lobby.id);
-            this.realtime.emitToRoom(LIST_ROOM, LobbyEvents.ListChanged);
-            return;
-        }
-        if (lobby.hostId === userId) {
+        const remaining = this.humansIn(lobby);
+        if (remaining.length === 0) this.closeUnlessRejoined(lobby);
+        else if (lobby.hostId === userId) {
             lobby.hostId = remaining[0];
             lobby.ready[lobby.seats.indexOf(remaining[0])] = false;
         }
         await this.changed(lobby);
+    }
+
+    /** Nobody is here any more: close the lobby unless someone comes back. A running game has to end first. */
+    private closeUnlessRejoined(lobby: Lobby): void {
+        if (lobby.gameId || lobby.closeTimer) return;
+        lobby.closeTimer = setTimeout(() => {
+            this.lobbies.delete(lobby.id);
+            this.realtime.emitToRoom(LIST_ROOM, LobbyEvents.ListChanged);
+        }, EMPTY_LOBBY_TTL_MS);
     }
 
     private async leaveIfInLobby(userId: string): Promise<void> {
@@ -270,10 +353,11 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         else for (const [userId, amount] of Object.entries(points)) lobby.points.set(userId, amount);
         lobby.ready = lobby.ready.map(() => false);
         // Players who left while the game was running lose their seat now.
-        for (const member of lobby.seats) {
-            if (member && !this.realtime.isOnline(member)) await this.removeMember(lobby, member);
+        for (const member of this.humansIn(lobby)) {
+            if (!this.realtime.isOnline(member)) await this.removeMember(lobby, member);
         }
-        if (this.lobbies.has(lobbyId)) await this.changed(lobby);
+        if (this.humansIn(lobby).length === 0) this.closeUnlessRejoined(lobby);
+        await this.changed(lobby);
     }
 
     private onDisconnected(userId: string): void {
@@ -328,13 +412,17 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
     }
 
     private async detail(lobby: Lobby): Promise<LobbyDetail> {
-        const members = await this.users.findManyByIds(lobby.seats.filter((seat): seat is string => seat !== null));
-        const seats = lobby.seats.map((userId, index): SeatInfo => {
-            const member = members.find((user) => user.id === userId);
+        const members = await this.users.findManyByIds(this.humansIn(lobby));
+        const seats = lobby.seats.map((id, index): SeatInfo => {
+            const botName = id === null ? undefined : lobby.bots.get(id);
+            const member = members.find((user) => user.id === id);
+            let user = member ? toPublicUser(member) : null;
+            if (id !== null && botName !== undefined) user = { id, username: '', displayName: botName, isGuest: false };
             return {
-                user: member ? toPublicUser(member) : null,
-                ready: lobby.ready[index],
-                points: member ? this.pointsOf(lobby, member.id) : null,
+                user,
+                isBot: botName !== undefined,
+                ready: this.isReady(lobby, index),
+                points: user ? this.pointsOf(lobby, user.id) : null,
             };
         }) as LobbyDetail['seats'];
         return { ...(await this.summary(lobby)), seats, gameId: lobby.gameId };
@@ -371,9 +459,5 @@ export class LobbyService implements OnModuleInit, OnModuleDestroy {
         const lobby = this.requireLobby(userId);
         if (lobby.hostId !== userId) throw new ForbiddenException('Only the host can do that');
         return lobby;
-    }
-
-    private assertNotInGame(userId: string): void {
-        if (this.games.gameIdFor(userId)) throw new ConflictException('Finish your current game first');
     }
 }

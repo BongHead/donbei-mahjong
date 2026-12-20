@@ -41,9 +41,8 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
 
     onModuleInit(): void {
         this.subscription = this.events.events$.subscribe((event) => {
-            if (event.type === 'userConnected' || event.type === 'userDisconnected') {
-                this.sessionForUser(event.userId)?.setConnected(event.userId, event.type === 'userConnected');
-            }
+            // Coming back online is not enough to take over from the bot: that happens when the table page loads (`resync`).
+            if (event.type === 'userDisconnected') this.sessionForUser(event.userId)?.setAway(event.userId, true);
         });
     }
 
@@ -65,11 +64,13 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
             newWall: this.newWall,
             send: (userId, message) => this.realtime.emitToUser(userId, GameSocketEvents.View, message),
             onFinished: (finished) => void this.onFinished(finished),
+            onBotError: (error) => this.logger.error(`Bot error: ${error instanceof Error ? error.stack : String(error)}`),
         });
         this.games.set(session.id, session);
         for (const player of players) {
+            if (player.isBot) continue;
             this.gameByUser.set(player.userId, session.id);
-            session.setConnected(player.userId, this.realtime.isOnline(player.userId));
+            if (!this.realtime.isOnline(player.userId)) session.setAway(player.userId, true);
             this.events.emit({ type: 'statusChanged', userId: player.userId });
         }
         this.logger.log(`Game ${session.id} started`);
@@ -91,6 +92,28 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
 
     resync(userId: string, gameId: string): void {
         this.require(gameId).resync(userId);
+    }
+
+    /** The player closed the table page. A bot plays for them until they come back. */
+    away(userId: string, gameId: string): void {
+        this.require(gameId).setAway(userId, true);
+    }
+
+    /** The player gives up their seat in the game they're playing. A bot finishes it for them. */
+    leave(userId: string): void {
+        this.sessionForUser(userId)?.leave(userId);
+        this.gameByUser.delete(userId);
+    }
+
+    /** Whether the user has a seat in this running game. */
+    hasSeat(userId: string, gameId: string): boolean {
+        const session = this.games.get(gameId);
+        return !!session && !session.isFinished && session.seatOf(userId) !== null;
+    }
+
+    rejoin(userId: string, gameId: string): void {
+        this.require(gameId).rejoin(userId);
+        this.gameByUser.set(userId, gameId);
     }
 
     private sessionForUser(userId: string): GameSession | undefined {
@@ -121,7 +144,7 @@ export class GameManager implements OnModuleInit, OnModuleDestroy {
         }
         const points = Object.fromEntries(SEATS.map((seat) => [session.players[seat].userId, session.pointsOf(seat)]));
         this.events.emit({ type: 'gameEnded', gameId: session.id, lobbyId: session.lobbyId, points });
-        for (const player of session.players) this.events.emit({ type: 'statusChanged', userId: player.userId });
+        for (const player of session.players) if (!player.isBot) this.events.emit({ type: 'statusChanged', userId: player.userId });
     }
 
     private async saveMatch(session: GameSession): Promise<void> {

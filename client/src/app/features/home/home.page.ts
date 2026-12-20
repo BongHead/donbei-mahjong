@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal, type OnDestroy, type OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { DEFAULT_LOBBY_SETTINGS, type LobbySettings } from '@common/lobby/lobby-settings';
-import type { LobbySummary, LobbyVisibility } from '@common/lobby/lobby';
+import type { LobbyListEntry, LobbyVisibility } from '@common/lobby/lobby';
 import { LobbyEvents } from '@common/socket-events/lobby-events';
 import { ApiService } from '@app/core/services/api.service';
 import { AuthService } from '@app/core/services/auth.service';
@@ -16,7 +15,7 @@ import { Subscription } from 'rxjs';
 
 const VISIBILITY_KEYS: Record<LobbyVisibility, TranslationKey> = { public: 'home.public', friends: 'home.friends', private: 'home.private' };
 
-/** The lobby browser: open lobbies, create one, or join with a code. */
+/** The lobby browser: lobbies to go back to (highlighted), open lobbies, create one, or join with a code. */
 @Component({
     selector: 'app-home-page',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,16 +25,19 @@ const VISIBILITY_KEYS: Record<LobbyVisibility, TranslationKey> = { public: 'home
             <section class="card">
                 <h2>{{ 'home.lobbies' | t }}</h2>
                 @for (lobby of lobbies(); track lobby.id) {
-                    <article class="lobby-row">
+                    <article class="lobby-row" [class.rejoin]="lobby.rejoin">
                         <div>
                             <strong>{{ lobby.name }}</strong>
+                            @if (lobby.rejoin) {
+                                <span class="rejoin-note">{{ (lobby.status === 'inGame' ? 'home.rejoinGame' : 'home.rejoinLobby') | t }}</span>
+                            }
                             <span class="muted">{{ 'home.host' | t: { name: lobby.host.displayName } }}</span>
                             <span class="muted small">{{ summary(lobby.settings) }}</span>
                         </div>
                         <span class="badge">{{ visibilityKey(lobby.visibility) | t }}</span>
                         <span>{{ 'home.players' | t: { count: lobby.playerCount } }}</span>
-                        <button class="primary" [disabled]="lobby.status !== 'open'" (click)="lobbyStore.join(lobby.code)">
-                            {{ (lobby.status === 'open' ? 'common.join' : 'home.full') | t }}
+                        <button class="primary" [disabled]="lobby.status !== 'open' && !lobby.rejoin" (click)="lobbyStore.join(lobby.code)">
+                            {{ (lobby.rejoin ? 'home.rejoin' : lobby.status === 'open' ? 'common.join' : 'home.full') | t }}
                         </button>
                     </article>
                 } @empty {
@@ -106,6 +108,17 @@ const VISIBILITY_KEYS: Record<LobbyVisibility, TranslationKey> = { public: 'home
             padding: 0.7rem 0;
             border-top: 1px solid var(--line);
         }
+        .lobby-row.rejoin {
+            border: 2px solid var(--gold);
+            border-radius: 0.6rem;
+            background: rgba(245, 197, 66, 0.18);
+            padding: 0.7rem;
+            margin-bottom: 0.6rem;
+        }
+        .rejoin-note {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
         .lobby-row div {
             display: grid;
         }
@@ -127,23 +140,17 @@ const VISIBILITY_KEYS: Record<LobbyVisibility, TranslationKey> = { public: 'home
 export class HomePage implements OnInit, OnDestroy {
     private readonly api = inject(ApiService);
     private readonly socket = inject(SocketService);
-    private readonly router = inject(Router);
     private readonly i18n = inject(I18nService);
     protected readonly lobbyStore = inject(LobbyStore);
     private readonly subscription = new Subscription();
 
-    protected readonly lobbies = signal<LobbySummary[]>([]);
+    protected readonly lobbies = signal<LobbyListEntry[]>([]);
     protected name = this.i18n.t('home.defaultLobbyName', { name: inject(AuthService).user()?.displayName ?? '' });
     protected visibility: LobbyVisibility = 'public';
     protected readonly settings = signal<LobbySettings>(structuredClone(DEFAULT_LOBBY_SETTINGS));
     protected code = '';
 
     async ngOnInit(): Promise<void> {
-        // Send players back to their game or lobby after a reload.
-        const [game, lobby] = await Promise.all([this.api.currentGame().catch(() => null), this.lobbyStore.load()]);
-        if (game?.gameId) return void this.router.navigate(['/game', game.gameId]);
-        if (lobby) return void this.router.navigateByUrl('/lobby');
-
         this.subscription.add(this.socket.on(LobbyEvents.ListChanged).subscribe(() => void this.refresh()));
         this.subscription.add(this.socket.reconnected$.subscribe(() => void this.watch()));
         await this.watch();

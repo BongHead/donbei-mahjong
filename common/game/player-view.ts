@@ -11,7 +11,10 @@ export type GamePhase = 'turn' | 'claimWindow' | 'robKongWindow' | 'handOver' | 
 export interface SeatView {
     userId: string;
     displayName: string;
+    /** False while the player is away (disconnected, or left the table). A bot plays for them. */
     connected: boolean;
+    /** A computer player added in the lobby. */
+    isBot: boolean;
     concealedCount: number;
     melds: MeldView[];
     discards: Tile[];

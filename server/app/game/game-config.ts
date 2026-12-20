@@ -7,12 +7,16 @@ export interface GameTiming {
     graceMs: number;
     /** Every claim window stays open at least this long, so a fast next draw doesn't reveal that nobody could claim. */
     minClaimWindowMs: number;
-    /** Timer for a disconnected player's decisions, so the others aren't kept waiting. */
+    /** How long after a player disconnects a bot starts playing for them (long enough for a page reload). */
     disconnectedMs: number;
     /** How long the hand-over screen stays before the next hand is dealt (unless everyone clicks "next hand"). */
     handOverMs: number;
-    /** A game where all 4 players stay disconnected this long is dropped. */
+    /** A game where every human player stays away this long is dropped. */
     abandonMs: number;
+    /** How long a bot thinks on its turn, so people can follow what it does. */
+    botTurnMs: number;
+    /** How long a bot takes to answer a claim window. Shorter than `minClaimWindowMs`, so bots never slow the game down. */
+    botClaimMs: number;
 }
 
 export const GAME_TIMING = Symbol('GameTiming');
@@ -25,7 +29,9 @@ export const DEFAULT_GAME_TIMING: GameTiming = {
     minClaimWindowMs: 800,
     disconnectedMs: 3000,
     handOverMs: 20_000,
-    abandonMs: 120_000,
+    abandonMs: 300_000,
+    botTurnMs: 1200,
+    botClaimMs: 500,
 };
 
 /**

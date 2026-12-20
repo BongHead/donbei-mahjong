@@ -8,6 +8,7 @@ import type { GameViewMessage } from '@common/socket-events/payloads.js';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { isClaimWindowDecided, pendingSeats, timeoutAction } from './engine/round.js';
 import { matchApply, matchSettle, pointsOf, startMatch, startNextHand, type MatchState, type MatchStep } from './engine/match.js';
+import { chooseAction } from './bot/bot-player.js';
 import { projectEvents, projectView, type SeatIdentity } from './engine/projection.js';
 import type { GameTiming, WallFactory } from './game-config.js';
 
@@ -16,6 +17,7 @@ export interface GamePlayer {
     displayName: string;
     /** Points the player brings into the match. */
     points: number;
+    isBot: boolean;
 }
 
 export interface GameSessionOptions {
@@ -28,12 +30,14 @@ export interface GameSessionOptions {
     newWall: WallFactory;
     send: (userId: string, message: GameViewMessage) => void;
     onFinished: (session: GameSession) => void;
+    /** A bot failed to choose a move (a bug): the session played a safe default instead. */
+    onBotError?: (error: unknown) => void;
     now?: () => number;
 }
 
 /**
  * One running game: owns the engine state, the timers and the broadcasting (ARCHITECTURE.md §5.5).
- * Every change sends a fresh PlayerView to each seat.
+ * Every change sends a fresh PlayerView to each seat. Bots play their own seats, and the seats of players who are away.
  */
 export class GameSession {
     readonly id: string;
@@ -48,7 +52,12 @@ export class GameSession {
     private windowOpenedAt = 0;
     private turnKey: string | null = null;
     private turnStartedAt = 0;
-    private readonly connected: PerSeat<boolean> = [true, true, true, true];
+    /** Players who are away: disconnected, not on the table page, or gone for good (`left`). */
+    private readonly away: PerSeat<boolean> = [false, false, false, false];
+    private readonly awaySince: PerSeat<number> = [0, 0, 0, 0];
+    private readonly left: PerSeat<boolean> = [false, false, false, false];
+    private handOverKey: number | null = null;
+    private handOverSince = 0;
     private readyForNext: PerSeat<boolean> = [false, false, false, false];
     private summary: MatchSummary | null = null;
     private finished = false;
@@ -100,26 +109,40 @@ export class GameSession {
         const seat = this.requireSeat(userId);
         if (this.match.phase !== 'handOver') return;
         this.readyForNext[seat] = true;
-        if (SEATS.every((other) => this.readyForNext[other] || !this.connected[other])) this.dealNextHand();
+        if (this.everyoneReady()) this.dealNextHand();
         else this.broadcast([]);
     }
 
-    /** Sends the current view to one player (after a reconnect or a page reload). */
+    /** The player is at the table (first load, reconnect or page reload): they take over from the bot and get the view. */
     resync(userId: string): void {
         const seat = this.requireSeat(userId);
+        this.setAway(userId, false);
         this.options.send(userId, { view: this.viewFor(seat), events: [] });
     }
 
-    setConnected(userId: string, connected: boolean): void {
+    /** While a player is away, a bot plays for them. */
+    setAway(userId: string, away: boolean): void {
         const seat = this.seatOf(userId);
-        if (seat === null || this.connected[seat] === connected) return;
-        this.connected[seat] = connected;
-        if (this.abandonTimer) clearTimeout(this.abandonTimer);
-        this.abandonTimer = null;
-        if (!this.finished && this.connected.every((isConnected) => !isConnected)) {
-            this.abandonTimer = setTimeout(() => this.finish(), this.options.timing.abandonMs);
-        }
-        if (!this.finished) this.afterChange([]);
+        if (seat === null || this.finished || this.left[seat] || this.away[seat] === away) return;
+        this.away[seat] = away;
+        this.awaySince[seat] = this.now();
+        this.awayChanged();
+    }
+
+    /** The player gives up their seat. A bot plays on for them right away, unless they `rejoin`. */
+    leave(userId: string): void {
+        const seat = this.seatOf(userId);
+        if (seat === null || this.finished) return;
+        this.left[seat] = true;
+        this.away[seat] = true;
+        this.awaySince[seat] = Number.NEGATIVE_INFINITY;
+        this.awayChanged();
+    }
+
+    /** A player who left wants their seat back. They take over once their table page loads (`resync`). */
+    rejoin(userId: string): void {
+        const seat = this.seatOf(userId);
+        if (seat !== null) this.left[seat] = false;
     }
 
     /** Stops all timers. */
@@ -130,20 +153,48 @@ export class GameSession {
         this.abandonTimer = null;
     }
 
-    viewFor(seat: Seat) {
-        return projectView(this.match, seat, {
+    viewFor(seat: Seat, match = this.match) {
+        return projectView(match, seat, {
             gameId: this.id,
             version: this.version,
             deadline: this.deadline,
             identities: this.players.map((player, index): SeatIdentity => ({
                 userId: player.userId,
                 displayName: player.displayName,
-                connected: this.connected[index],
+                connected: !this.away[index],
+                isBot: player.isBot,
                 points: this.pointsOf(index as Seat),
             })) as PerSeat<SeatIdentity>,
             readyForNext: this.readyForNext,
             matchSummary: this.summary,
         });
+    }
+
+    private awayChanged(): void {
+        const nobodyHere = SEATS.every((seat) => this.isAutomatic(seat));
+        if (!nobodyHere && this.abandonTimer) {
+            clearTimeout(this.abandonTimer);
+            this.abandonTimer = null;
+        } else if (nobodyHere && !this.abandonTimer) {
+            this.abandonTimer = setTimeout(() => this.finish(), this.options.timing.abandonMs);
+        }
+        if (this.match.phase === 'handOver' && !nobodyHere && this.everyoneReady()) this.dealNextHand();
+        else this.afterChange([]);
+    }
+
+    /** A bot decides for this seat: it's a bot's own seat, or its player is away. */
+    private isAutomatic(seat: Seat): boolean {
+        return this.players[seat].isBot || this.away[seat];
+    }
+
+    /** When the bot in this seat acts on something that came up at `since`. Away players get a moment to come back first. */
+    private automaticAt(seat: Seat, since: number, delayMs: number): number {
+        const thinking = since + delayMs;
+        return this.players[seat].isBot ? thinking : Math.max(thinking, this.awaySince[seat] + this.options.timing.disconnectedMs);
+    }
+
+    private everyoneReady(): boolean {
+        return SEATS.every((seat) => this.readyForNext[seat] || this.isAutomatic(seat));
     }
 
     private apply(seat: Seat, action: PlayerAction): void {
@@ -182,7 +233,12 @@ export class GameSession {
             return;
         }
         if (this.match.phase === 'handOver') {
-            this.schedule(now + timing.handOverMs, now + timing.handOverMs, () => this.dealNextHand());
+            if (this.handOverKey !== round.handNumber) {
+                this.handOverKey = round.handNumber;
+                this.handOverSince = now;
+            }
+            const next = this.handOverSince + timing.handOverMs;
+            this.schedule(next, next, () => this.dealNextHand());
             this.broadcast(events);
             return;
         }
@@ -196,12 +252,14 @@ export class GameSession {
                 this.turnKey = key;
                 this.turnStartedAt = now;
             }
-            // discardSeconds null = no time limit. A disconnected player still plays automatically, so nobody is stuck waiting.
+            // discardSeconds null = no time limit.
             const shownDeadline = discardSeconds === null ? null : this.turnStartedAt + discardSeconds * 1000;
-            let fire: number | null;
-            if (this.connected[seat]) fire = shownDeadline === null ? null : shownDeadline + timing.graceMs;
-            else fire = shownDeadline === null ? now + timing.disconnectedMs : Math.min(shownDeadline, now + timing.disconnectedMs);
-            this.schedule(shownDeadline, fire, () => this.timeout(seat));
+            if (this.isAutomatic(seat)) {
+                const botAt = this.automaticAt(seat, this.turnStartedAt, timing.botTurnMs);
+                this.schedule(shownDeadline, shownDeadline === null ? botAt : Math.min(botAt, shownDeadline), () => this.playForSeat(seat));
+            } else {
+                this.schedule(shownDeadline, shownDeadline === null ? null : shownDeadline + timing.graceMs, () => this.timeout(seat));
+            }
         } else if (round.claims) {
             const key = `${round.phase}:${round.claims.fromSeat}:${round.claims.tileId}`;
             if (key !== this.windowKey) {
@@ -220,12 +278,14 @@ export class GameSession {
                 }
                 this.schedule(shownDeadline, earliest, () => this.settle(false));
             } else {
-                const away = pendingSeats(round).filter((seat) => !this.connected[seat]);
-                const awayPassAt = Math.max(earliest, this.windowOpenedAt + timing.disconnectedMs);
                 const forceAt = shownDeadline === null ? null : shownDeadline + timing.graceMs;
-                if (away.length > 0 && (forceAt === null || awayPassAt < forceAt)) {
-                    // Disconnected players pass on their own; connected players keep their full time.
-                    this.schedule(shownDeadline, awayPassAt, () => this.passFor(away));
+                const automatic = pendingSeats(round).filter((seat) => this.isAutomatic(seat));
+                const answerAt = (seat: Seat) => this.automaticAt(seat, this.windowOpenedAt, timing.botClaimMs);
+                const nextAnswer = Math.min(...automatic.map(answerAt));
+                if (automatic.length > 0 && (forceAt === null || nextAnswer < forceAt)) {
+                    // Bots answer on their own; players at the table keep their full time.
+                    const due = automatic.filter((seat) => answerAt(seat) <= nextAnswer);
+                    this.schedule(shownDeadline, nextAnswer, () => this.answerForSeats(due));
                 } else {
                     this.schedule(shownDeadline, forceAt, () => this.settle(true));
                 }
@@ -245,13 +305,30 @@ export class GameSession {
         if (fireAt !== null) this.timer = setTimeout(callback, Math.max(0, fireAt - this.now()));
     }
 
-    /** Passes on behalf of disconnected players who are still holding up a claim window. */
-    private passFor(seats: Seat[]): void {
+    private playForSeat(seat: Seat): void {
+        if (this.match.phase !== 'playing' || this.match.round.phase !== 'turn' || this.match.round.activeSeat !== seat) return;
+        this.commit(this.botStep(this.match, seat));
+    }
+
+    /** One bot move. The bot only gets the view a person in that seat would get, so it can't cheat. */
+    private botStep(match: MatchState, seat: Seat): MatchStep {
+        try {
+            const action = chooseAction(this.viewFor(seat, match));
+            if (action) return matchApply(match, seat, action);
+        } catch (error) {
+            this.options.onBotError?.(error);
+        }
+        // Never let a bot problem stop the game.
+        return matchApply(match, seat, match.round.phase === 'turn' ? timeoutAction(match.round, seat) : { type: 'pass' });
+    }
+
+    /** Answers a claim window for the bots, and for players who are away. */
+    private answerForSeats(seats: Seat[]): void {
         let match = this.match;
         const events: GameEvent[] = [];
         for (const seat of seats) {
             if (match.phase !== 'playing' || !pendingSeats(match.round).includes(seat)) continue;
-            const step = matchApply(match, seat, { type: 'pass' });
+            const step = this.botStep(match, seat);
             match = step.match;
             events.push(...step.events);
         }
@@ -260,6 +337,7 @@ export class GameSession {
 
     private broadcast(events: GameEvent[]): void {
         for (const seat of SEATS) {
+            if (this.players[seat].isBot) continue;
             this.options.send(this.players[seat].userId, { view: this.viewFor(seat), events: projectEvents(events, seat) });
         }
     }
@@ -292,6 +370,7 @@ export class GameSession {
     private requireSeat(userId: string): Seat {
         const seat = this.seatOf(userId);
         if (seat === null) throw new ForbiddenException('You are not playing in this game');
+        if (this.left[seat] && !this.finished) throw new ForbiddenException('You left this game. Rejoin it from the lobby list');
         return seat;
     }
 }
