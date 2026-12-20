@@ -3,10 +3,16 @@
 # Before the first run:
 #   1. Settings > Pages > Source: "GitHub Actions".
 #   2. Settings > Secrets and variables > Actions > Variables: add SERVER_URL, the server's public https:// address.
-# Run it from the Actions tab, and again whenever the page or SERVER_URL changes.
+# Runs when the page changes on main. After changing SERVER_URL, run it by hand from the Actions tab.
 name: Deploy client to GitHub Pages
 
 on:
+    push:
+        branches: [main]
+        paths:
+            - client/**
+            - common/**
+            - .github/workflows/deploy-client.yml
     workflow_dispatch:
 
 permissions:

@@ -74,7 +74,7 @@ The page and the server can live at different addresses. The page is built with 
 
 1. In the repository, open Settings → Pages and set Source to **GitHub Actions**. On GitHub's free plan, Pages needs a public repository.
 2. In Settings → Secrets and variables → Actions → Variables, add `SERVER_URL` with the server's `https://` address.
-3. In the Actions tab, run **Deploy client to GitHub Pages**. Run it again whenever the page or the server's address changes.
+3. Push to `main`. The page is published whenever `client/` or `common/` changes. After changing `SERVER_URL`, run **Deploy client to GitHub Pages** by hand in the Actions tab.
 
 Set up a database too (below), or restarting the server erases all accounts. Lobbies and running games are lost on a restart either way.
 
