@@ -68,7 +68,7 @@ Lobby settings: when creating a lobby, and later in the lobby room (host only), 
 - hands per match;
 - starting points (1000 by default);
 - time per turn and time to claim a discard (each can be **No limit**);
-- the house rules from [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags): who pays on a discard win, several winners on one tile, fan cap, self-draw bonus, robbing a kong, declaring ready, and the open-door / single-wait / dealer options.
+- the house rules from [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags): who pays on a discard win, several winners on one tile, fan cap, self-draw bonus, robbing a kong, kou pai (optional or required), and the open-door / single-wait / dealer options.
 
 Changing settings clears everyone's ready check.
 
@@ -83,6 +83,7 @@ Controls at the table:
 - **Discard**: double-click a tile, or drag it onto the table.
 - **Rearrange your hand**: drag tiles within it. **Sort** puts them back in order. Only you see your order.
 - **Hu / Gang / Peng / Chi / Pass**: buttons appear only when the server says the move is legal. Chi with several possible pairs asks which one.
+- **Kou pai (扣牌)**: the button appears when you can throw a tile and be one away from winning. Press it, then throw one of the tiles that stay bright. Your hand is locked from then on, and a win is worth 1 more fan.
 - **First turn**: holding 中发白 or 东南西北 shows a button to lay them down.
 
 ## Status

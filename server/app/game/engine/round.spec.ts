@@ -432,3 +432,61 @@ describe('ready declaration (requireTing)', () => {
         expect(legalActions(discarded, 0, tingRules).map((action) => action.type)).toEqual(['hu', 'pass']);
     });
 });
+
+describe('kou pai (扣牌)', () => {
+    const rules = rulesWith();
+    /** Seat 0 waits on 1w/4w once it throws 6z. Seat 1 has both a 4w and tiles to spare. */
+    const oneAway = (drawn = '6z'): RoundState =>
+        buildRound({
+            players: [
+                { concealed: `23w 456t 789b 55b ${drawn}`, melds: ['peng 111z'] },
+                { concealed: FILLER[1] },
+                { concealed: FILLER[2] },
+                { concealed: FILLER[3] },
+            ],
+            wallFront: '7z',
+        });
+    const kouPai = (round: RoundState) => play(round, [[0, { type: 'ting', tileId: tileIn(round, 0, '6z') }]], rules).round;
+
+    it('is offered only for discards that leave the hand one tile from a win', () => {
+        const round = oneAway();
+        expect(legalActions(round, 0, rules)).toContainEqual({ type: 'ting', tileIds: [tileIn(round, 0, '6z')] });
+        const far = buildRound({
+            players: [{ concealed: `${FILLER[0]} 5z` }, { concealed: FILLER[1] }, { concealed: FILLER[2] }, { concealed: FILLER[3] }],
+        });
+        expect(legalActions(far, 0, rules).map((action) => action.type)).not.toContain('ting');
+        expect(legalActions(round, 0, rulesWith({ kouPai: false })).map((action) => action.type)).not.toContain('ting');
+    });
+
+    it('is optional, and adds a fan to the win', () => {
+        const winOn4w = (round: RoundState) => {
+            const discarded = applyAction(round, 1, { type: 'discard', tileId: tileIn(round, 1, '4w') }, rules).round;
+            const { round: won } = play(discarded, [[0, { type: 'hu' }]], rules);
+            return won.outcome!.wins[0];
+        };
+        const plain = oneAway();
+        const without = winOn4w(play(plain, [[0, { type: 'discard', tileId: tileIn(plain, 0, '6z') }]], rules).round);
+        const locked = winOn4w(kouPai(oneAway()));
+        expect(without.evaluation.fan.map((item) => item.id)).not.toContain('kouPai');
+        expect(locked.evaluation.fan).toContainEqual({ id: 'kouPai', label: 'Kou pai (扣牌)', fan: 1 });
+        expect(locked.payments[0].points).toBe(2 * without.payments[0].points);
+    });
+
+    it('locks the hand: no more claims, and only the drawn tile can be thrown', () => {
+        const round = kouPai(oneAway());
+        const player = round.players[0];
+        // A 5b would normally make a peng.
+        const discarder = round.players[1];
+        discarder.concealed = [...discarder.concealed.filter((id) => id !== tileIn(round, 1, '5b')), tileIn(round, 1, '5b')];
+        const offered = applyAction(round, 1, { type: 'discard', tileId: tileIn(round, 1, '5b') }, rules).round;
+        expect(legalActions(offered, 0, rules)).toEqual([]);
+
+        const drawn = 4 * parseKinds('7z')[0];
+        const myTurn: RoundState = { ...round, phase: 'turn', activeSeat: 0, turnKind: 'draw', claims: null };
+        myTurn.players = [
+            { ...player, concealed: [...player.concealed, drawn], drawnTile: drawn },
+            ...round.players.slice(1),
+        ] as RoundState['players'];
+        expect(legalActions(myTurn, 0, rules)).toEqual([{ type: 'discard', tileIds: [drawn] }]);
+    });
+});

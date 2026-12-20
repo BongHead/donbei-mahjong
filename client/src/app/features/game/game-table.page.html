@@ -67,6 +67,7 @@
                     [claimable]="view.claimableTile?.tile ?? null"
                     [disabled]="store.pending()"
                     [tingMode]="tingMode()"
+                    [earnsFan]="view.rules.kouPai"
                     (act)="act($event)"
                     (tingModeChange)="tingMode.set($event)"
                 />
@@ -80,7 +81,7 @@
                     (reorder)="store.moveInHand($event.from, $event.to)"
                 />
                 @if (store.isMyTurn() && !store.pending()) {
-                    <p class="hint">{{ 'game.discardHint' | t }}</p>
+                    <p class="hint">{{ (me()?.ting ? 'game.lockedHint' : 'game.discardHint') | t }}</p>
                 }
             </div>
         </div>

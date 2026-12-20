@@ -115,7 +115,7 @@ function turnActions(round: RoundState, player: PlayerRoundState, rules: RuleCon
     }
 
     const discardable = [...player.concealed];
-    if (rules.requireTing) {
+    if (rules.kouPai || rules.requireTing) {
         const ting = discardable.filter((id) => leavesReadyHand(player, id, rules));
         if (ting.length > 0) actions.push({ type: 'ting', tileIds: ting });
     }

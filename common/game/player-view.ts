@@ -22,7 +22,7 @@ export interface SeatView {
     score: number;
     /** The player's current points in the lobby: what they brought into the match plus `score`. */
     points: number;
-    /** Declared ready (报听). Only used with the `requireTing` rule. */
+    /** Declared ready and locked their hand (扣牌 / 报听). */
     ting: boolean;
 }
 

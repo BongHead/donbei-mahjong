@@ -11,6 +11,8 @@ export interface WinInput {
     exposed: readonly ExposedMeld[];
     winningKind: TileKind;
     selfDraw: boolean;
+    /** The player had locked their hand before winning (扣牌). */
+    declaredReady?: boolean;
 }
 
 /** A hand read one particular way: what the win requirements look at. */

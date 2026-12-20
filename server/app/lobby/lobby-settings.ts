@@ -11,6 +11,7 @@ const BOOLEAN_RULES = [
     'specialSetCountsAsTriplet',
     'singleWaitIncludesEdge',
     'dealerKeepsOnDraw',
+    'kouPai',
     'requireTing',
 ] as const satisfies readonly (keyof HouseRules)[];
 

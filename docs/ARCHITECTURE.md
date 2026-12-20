@@ -367,6 +367,7 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
   - value: peng peng hu, gangs and first-turn sets;
   - the risk of the discard, based on opponents' exposed melds, their discards, and how far
     the wall has run down.
+- It locks its hand (扣牌) when ready with at least 3 live winning tiles.
 - A decision takes about 1 ms. Bots wait 1.2 s on their turn so people can follow. They answer
   claims within the minimum claim window, so their timing gives nothing away.
 - If a bot ever fails to choose, the session plays the time-out move and logs an error.

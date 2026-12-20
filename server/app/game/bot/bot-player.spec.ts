@@ -28,7 +28,7 @@ function tableWith(spec: RoundSpec, config: RuleConfig = rules): MatchState {
     return match;
 }
 
-const discardedKind = (action: PlayerAction) => (action.type === 'discard' ? kindOf(action.tileId) : null);
+const discardedKind = (action: PlayerAction) => (action.type === 'discard' || action.type === 'ting' ? kindOf(action.tileId) : null);
 
 describe('bot player', () => {
     it('wins when it can', () => {
@@ -60,6 +60,17 @@ describe('bot player', () => {
             ],
         });
         expect(discardedKind(bot(viewOf(match, 0)))).toBe(parseKinds('3z')[0]);
+    });
+
+    it('locks a good waiting hand for the extra fan', () => {
+        const players: RoundSpec['players'] = [
+            { concealed: '23w 456t 789b 55b 3z', melds: ['peng 111z'] },
+            { concealed: FILLER[1] },
+            { concealed: FILLER[2] },
+            { concealed: FILLER[3] },
+        ];
+        const action = bot(viewOf(tableWith({ players }), 0));
+        expect(action.type).toBe('ting');
     });
 
     it('keeps its only tiles of a suit, because a win needs all three', () => {

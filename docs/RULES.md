@@ -109,6 +109,18 @@ claim, a player holding either set below may lay it face up:
 A player holding both sets may lay both. Laying a set is optional; the server offers it
 as an action and the player chooses.
 
+### 6.1 Kou pai (扣牌)
+
+When a discard would leave a player **one tile away from a legal win** (上听), they may kou pai
+as they throw it. Kou pai is optional.
+
+- The hand is locked. The player can no longer chi, peng, gang or choose a discard: each turn
+  they either win or throw the tile they just drew.
+- A win after kou pai earns **1 extra fan**.
+- Everyone can see who did it, but not their tiles.
+- "One tile away" uses the full win conditions (§5.2), so a closed hand can't kou pai.
+- Flag: `kouPai`. With `requireTing`, players *must* do this before they can win.
+
 ## 7. Scoring
 
 ### 7.1 Formula
@@ -128,6 +140,7 @@ points = 2 × 2^fan
 | Each ming gang / bu gang in the winner's hand | 1 each | |
 | Each an gang in the winner's hand | 2 each | |
 | Each first-turn special set (§6) | 1 each | **[DEFAULT]** Both sets = 2 fan. |
+| Kou pai (扣牌, §6.1) | 1 | The winner had locked their hand. |
 | Single-tile wait (单吊 / 夹 / 边) | 1 | **[DEFAULT]** The hand before the winning tile had **exactly one tile kind** that would make a legal win. This covers 单吊 (pair wait), 夹 (middle wait) and 边 (edge wait, e.g. 1-2 waiting on 3). Flag: `singleWaitIncludesEdge`. |
 | Peng peng hu (碰碰胡) | 3 | Every meld is a ke, peng or gang (no shun). Special sets don't break it. |
 | Dealer involved | +1 | Applies per payment, when the dealer is either the winner or the payer. |
@@ -205,7 +218,8 @@ flag gets updated. The **Status** column says whether the engine uses the flag.
 | `dealerKeepsOnDraw` | `true` | ✅ used | Does the dealer keep the deal after a draw? |
 | `handsPerMatch` | `8` | ✅ lobby setting | How long is a match: a fixed number of hands, or full wind rounds (圈)? |
 | `startingPoints` | `1000` | ✅ lobby setting | How many points does each player start with in a lobby? |
-| `requireTing` | `false` | ✅ used | Must a player declare ready (报听) before they can win? Some Dongbei variants lock the hand after 听. |
+| `kouPai` | `true` | ✅ used | Can a player lock their hand one tile from a win (扣牌) for 1 extra fan? |
+| `requireTing` | `false` | ✅ used | Must a player lock their hand (报听) before they can win? The extra fan still needs `kouPai`. |
 | `baoPai` | `false` | not planned yet | Use treasure tiles (宝牌 / 摸宝), as in Harbin-style rules? |
 | `hongZhongWild` | `false` | not planned yet | Use Red Dragon special rules (红中满天飞)? |
 | `gangShangKaiHua`, `haiDiLaoYue` | `0` | not planned yet | Bonus fan for winning on a gang replacement tile, or on the last tile of the wall? |

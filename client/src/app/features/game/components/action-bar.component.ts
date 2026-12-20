@@ -36,7 +36,7 @@ interface ActionButton {
                 }
                 <button (click)="chiChoices.set(null)">{{ 'common.cancel' | t }}</button>
             </div>
-        } @else if (buttons().length) {
+        } @else if (buttons().length || tingAvailable()) {
             <div class="bar" role="group">
                 @if (claimable() && hasPass()) {
                     <span class="label">{{ 'game.claimTime' | t }}</span>
@@ -51,15 +51,14 @@ interface ActionButton {
                     </button>
                 }
                 @if (tingAvailable()) {
-                    <label class="ting-toggle">
-                        <input type="checkbox" [checked]="tingMode()" (change)="tingModeChange.emit(!tingMode())" />
-                        {{ 'game.action.ting' | t }}
-                    </label>
+                    <button class="kou-pai" [class.on]="tingMode()" [attr.aria-pressed]="tingMode()" (click)="tingModeChange.emit(!tingMode())">
+                        {{ (tingMode() ? 'common.cancel' : 'game.action.ting') | t }}
+                    </button>
                 }
             </div>
         }
         @if (tingMode() && tingAvailable()) {
-            <p class="hint">{{ 'game.tingMode' | t }}</p>
+            <p class="hint" aria-live="polite">{{ (earnsFan() ? 'game.tingModeFan' : 'game.tingMode') | t }}</p>
         }
     `,
     styles: `
@@ -101,11 +100,14 @@ interface ActionButton {
             gap: 1px;
             padding: 0.3rem;
         }
-        .ting-toggle {
-            color: var(--ivory);
-            display: inline-flex;
-            gap: 0.3rem;
-            align-items: center;
+        button.kou-pai {
+            background: #1f5fa8;
+            border-color: #1f5fa8;
+            color: white;
+        }
+        button.kou-pai.on {
+            background: transparent;
+            border-color: var(--ivory);
         }
         .hint {
             text-align: center;
@@ -129,7 +131,10 @@ export class ActionBarComponent {
     readonly legal = input.required<LegalAction[]>();
     readonly claimable = input<Tile | null>(null);
     readonly disabled = input(false);
+    /** The player pressed "Kou pai" and is choosing which tile to throw as they lock their hand. */
     readonly tingMode = input(false);
+    /** Kou pai adds a fan at this table. */
+    readonly earnsFan = input(false);
     readonly act = output<PlayerAction>();
     readonly tingModeChange = output<boolean>();
 

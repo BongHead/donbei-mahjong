@@ -72,13 +72,14 @@ import { TranslatePipe } from '@app/core/i18n/i18n.service';
             white-space: nowrap;
         }
         thead th {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
+            padding-inline: 0.1rem;
             white-space: normal;
             overflow-wrap: anywhere;
             vertical-align: bottom;
         }
         th:first-child {
-            width: 2.8rem;
+            width: 3.3rem;
             text-align: left;
         }
         .me {

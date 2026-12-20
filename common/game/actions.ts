@@ -5,7 +5,7 @@ export type SpecialSet = 'dragons' | 'winds';
 /** An intent sent by a client. The server checks every action against its own legal actions. */
 export type PlayerAction =
     | { type: 'discard'; tileId: TileId }
-    /** Discard and declare ready (报听). Only offered when the `requireTing` rule is on. */
+    /** Discard and lock the hand (扣牌 / 报听). Offered one tile from a win, with the `kouPai` or `requireTing` rule. */
     | { type: 'ting'; tileId: TileId }
     | { type: 'chi'; tileIds: [TileId, TileId] }
     | { type: 'peng' }

@@ -19,7 +19,7 @@ export interface PlayerRoundState {
     discards: TileId[];
     /** Has discarded or claimed at least once. Closes the first-turn special-set window (RULES.md §6). */
     hasActed: boolean;
-    /** Declared ready (报听). Only used with the `requireTing` rule. */
+    /** Declared ready (扣牌 / 报听): the hand is locked, so the player can only win or throw the tile they draw. */
     ting: boolean;
 }
 

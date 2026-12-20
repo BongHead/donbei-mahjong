@@ -25,6 +25,8 @@ const LIVE_WAIT = 12;
 const MAX_IMPROVEMENT = 90;
 /** Peng peng hu is worth 3 fan (8 times the points), so it's worth being a little slower for. */
 const PENG_PENG_HU = 80;
+/** Locking the hand (扣牌) doubles a win but gives up improving it, so a bot wants at least this many live winning tiles. */
+const KOU_PAI_MIN_WAITS = 3;
 /** A gang adds fan and an extra draw. */
 const GANG = 30;
 const HIDDEN_GANG = 45;
@@ -76,9 +78,9 @@ class Thinking {
     }
 
     turnOptions(find: Find): Option[] {
-        // Declaring ready is required to win when it's offered (报听), so take the widest wait that still has tiles.
         const ting = find('ting');
-        if (ting) {
+        // Locking the hand is the only way to win (报听), so take the widest wait that still has tiles.
+        if (ting && this.view.rules.requireTing) {
             const widest = best(ting.tileIds.map((tileId) => ({ action: { type: 'ting', tileId }, score: this.liveWaits(tileId) })));
             if (widest.score > 0) return [widest];
         }
@@ -102,6 +104,12 @@ class Thinking {
             // The winds use an extra tile and draw a replacement; the dragons go straight to the discard.
             const score = set === 'winds' ? this.scoreHand(rest, melds) : best(this.discardOptions(rest, melds)).score;
             options.push({ action: { type: 'specialSet', set }, score: score + SPECIAL_SET });
+        }
+
+        const { action } = best(options);
+        if (action.type === 'discard' && ting) {
+            const tileId = ting.tileIds.find((id) => kindOf(id) === kindOf(action.tileId));
+            if (tileId !== undefined && this.liveWaits(tileId) >= KOU_PAI_MIN_WAITS) return [{ action: { type: 'ting', tileId }, score: 0 }];
         }
         return options;
     }

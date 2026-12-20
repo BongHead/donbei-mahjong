@@ -303,7 +303,10 @@ function finishWithWins(round: RoundState, winners: Seat[], discarder: Seat | nu
         const player = round.players[winner];
         const counts = countTiles(player.concealed);
         if (!selfDraw) counts[kindOf(tileId)]++;
-        const evaluation = evaluateWin({ concealed: counts, exposed: player.melds, winningKind: kindOf(tileId), selfDraw }, rules);
+        const evaluation = evaluateWin(
+            { concealed: counts, exposed: player.melds, winningKind: kindOf(tileId), selfDraw, declaredReady: player.ting },
+            rules,
+        );
         if (!evaluation) throw new Error(`Seat ${winner} declared hu on a hand that is not a legal win`);
         const payments = computePayments(
             { winner, dealer: round.dealer, selfDraw, discarder: discarder ?? undefined, totalFan: evaluation.totalFan },

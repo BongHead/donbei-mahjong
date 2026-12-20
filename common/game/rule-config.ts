@@ -13,6 +13,9 @@ export interface RuleConfig {
     maxFan: number | null;
     dealerKeepsOnDraw: boolean;
     handsPerMatch: number;
+    /** Players may declare ready and lock their hand (扣牌). Winning after that earns 1 fan. */
+    kouPai: boolean;
+    /** Players have to declare ready before they can win (报听). */
     requireTing: boolean;
 }
 
@@ -29,5 +32,6 @@ export const DEFAULT_RULE_CONFIG: Readonly<RuleConfig> = {
     maxFan: null,
     dealerKeepsOnDraw: true,
     handsPerMatch: 8,
+    kouPai: true,
     requireTing: false,
 };

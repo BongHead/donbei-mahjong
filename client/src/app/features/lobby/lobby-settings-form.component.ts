@@ -21,6 +21,7 @@ type BooleanRule = {
 
 const BOOLEAN_RULES: BooleanRule[] = [
     'allowRobKong',
+    'kouPai',
     'requireTing',
     'anGangOpensDoor',
     'specialSetOpensDoor',
