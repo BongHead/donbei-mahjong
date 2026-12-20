@@ -2,6 +2,8 @@
 
 A web-based, 4-player Dongbei mahjong game. The server holds all of the game logic; the browser displays the game and sends the player's moves.
 
+**Fully vibe coded using Claude Opus 5.5**
+
 | Folder | What it is |
 | --- | --- |
 | [`client/`](client) | Angular 21 web app |
