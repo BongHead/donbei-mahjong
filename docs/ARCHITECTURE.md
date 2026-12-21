@@ -513,6 +513,7 @@ client/src/app/
 │   │       ├── seat-panel              Opponent: wind, points, backs, melds, connection
 │   │       ├── meld-group              One meld, tiles upright; an gang face down for everyone but its owner
 │   │       ├── discard-pond            A seat's discards, claimable tile highlighted
+│   │       ├── discard-heap            Everyone's discards in one messy heap (discardPile: heap); each tile's spot is seeded by its id
 │   │       ├── action-bar              Hu / Gang / Peng / Chi (+ picker) / special sets / 听 / Pass
 │   │       ├── result-dialog           Hand result (fan, payments, revealed hands), match over, play again
 │   │       ├── scoreboard              Per-hand score changes, totals and points

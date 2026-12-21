@@ -113,6 +113,13 @@ function withCurrent<T>(choices: readonly T[], current: T): T[] {
                             <option ngValue="winner">{{ 'settings.dealerAfterWin.winner' | t }}</option>
                         </select>
                     </label>
+                    <label>
+                        {{ 'settings.discardPile' | t }}
+                        <select name="discardPile" [ngModel]="settings().rules.discardPile" (ngModelChange)="setRule('discardPile', $event)">
+                            <option ngValue="rows">{{ 'settings.discardPile.rows' | t }}</option>
+                            <option ngValue="heap">{{ 'settings.discardPile.heap' | t }}</option>
+                        </select>
+                    </label>
                     <div class="two">
                         <label>
                             {{ 'settings.maxFan' | t }}

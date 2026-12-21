@@ -35,6 +35,7 @@ export const DEFAULT_HOUSE_RULES: Readonly<HouseRules> = {
     maxFan: DEFAULT_RULE_CONFIG.maxFan,
     dealerKeepsOnDraw: DEFAULT_RULE_CONFIG.dealerKeepsOnDraw,
     dealerAfterWin: DEFAULT_RULE_CONFIG.dealerAfterWin,
+    discardPile: DEFAULT_RULE_CONFIG.discardPile,
     kouPai: DEFAULT_RULE_CONFIG.kouPai,
     requireTing: DEFAULT_RULE_CONFIG.requireTing,
 };

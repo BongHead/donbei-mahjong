@@ -14,12 +14,13 @@
                 <!-- One lane per player, in playing order: who they are, their melds and their discards. -->
                 <div
                     class="lanes"
+                    [class.heap-mode]="heap()"
                     cdkDropList
                     [id]="discardZoneId"
                     [cdkDropListEnterPredicate]="canDropOnTable"
                     (cdkDropListDropped)="droppedOnTable($event)"
                 >
-                    @for (position of laneOrder; track position) {
+                    @for (position of heap() ? opponentLanes : laneOrder; track position) {
                         <section
                             class="lane"
                             [class.mine]="position === 'bottom'"
@@ -35,8 +36,19 @@
                                     [position]="position"
                                 />
                             }
-                            <app-discard-pond [tiles]="view.seats[seatAt(position)].discards" [claimableId]="claimableId()" />
+                            @if (!heap()) {
+                                <app-discard-pond [tiles]="view.seats[seatAt(position)].discards" [claimableId]="claimableId()" />
+                            }
                         </section>
+                    }
+                    @if (heap()) {
+                        <app-discard-heap
+                            class="phone-heap"
+                            [discards]="discardsBySeat()"
+                            [firstSeat]="view.dealerSeat"
+                            [handNumber]="view.handNumber"
+                            [claimableId]="claimableId()"
+                        />
                     }
                 </div>
 
@@ -103,17 +115,29 @@
 
                 <div
                     class="area-center center"
+                    [class.heap-mode]="heap()"
                     cdkDropList
                     [id]="discardZoneId"
                     [cdkDropListEnterPredicate]="canDropOnTable"
                     (cdkDropListDropped)="droppedOnTable($event)"
                 >
-                    @for (position of pondOrder; track position) {
-                        <app-discard-pond
-                            [class]="'pond pond-' + position"
-                            [tiles]="view.seats[seatAt(position)].discards"
+                    @if (heap()) {
+                        <app-discard-heap
+                            class="heap"
+                            [discards]="discardsBySeat()"
+                            [firstSeat]="view.dealerSeat"
+                            [handNumber]="view.handNumber"
                             [claimableId]="claimableId()"
+                            [hole]="true"
                         />
+                    } @else {
+                        @for (position of pondOrder; track position) {
+                            <app-discard-pond
+                                [class]="'pond pond-' + position"
+                                [tiles]="view.seats[seatAt(position)].discards"
+                                [claimableId]="claimableId()"
+                            />
+                        }
                     }
                     <div class="info">
                         <span class="hand-number">{{ 'game.hand' | t: { n: view.handNumber, total: view.handsPerMatch } }}</span>

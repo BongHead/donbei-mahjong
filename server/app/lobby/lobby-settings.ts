@@ -19,6 +19,7 @@ const CHOICE_RULES = {
     multipleWinners: ['closestOnly', 'all'],
     discardPayment: ['discarderOnly', 'allPay', 'discarderDouble'],
     dealerAfterWin: ['rotate', 'winner'],
+    discardPile: ['rows', 'heap'],
 } as const satisfies Partial<Record<keyof HouseRules, readonly string[]>>;
 
 /**

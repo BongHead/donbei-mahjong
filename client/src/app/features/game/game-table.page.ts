@@ -3,11 +3,12 @@ import { CdkDropList, type CdkDrag, type CdkDragDrop } from '@angular/cdk/drag-d
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import type { PlayerAction } from '@common/game/actions';
-import type { Seat } from '@common/game/seat';
-import type { TileId } from '@common/tiles/tile';
+import type { PerSeat, Seat } from '@common/game/seat';
+import type { Tile, TileId } from '@common/tiles/tile';
 import { I18nService, TranslatePipe } from '@app/core/i18n/i18n.service';
 import type { TranslationKey } from '@app/core/i18n/translations';
 import { ActionBarComponent } from './components/action-bar.component';
+import { DiscardHeapComponent } from './components/discard-heap.component';
 import { DiscardPondComponent } from './components/discard-pond.component';
 import { MeldGroupComponent } from './components/meld-group.component';
 import { DISCARD_ZONE_ID, HAND_LIST_ID, PlayerHandComponent } from './components/player-hand.component';
@@ -29,6 +30,7 @@ import { GameStore, type TablePosition } from './game.store';
         DecimalPipe,
         TranslatePipe,
         SeatPanelComponent,
+        DiscardHeapComponent,
         DiscardPondComponent,
         MeldGroupComponent,
         PlayerHandComponent,
@@ -55,6 +57,8 @@ export class GameTablePage {
     protected readonly pondOrder: TablePosition[] = ['top', 'left', 'right', 'bottom'];
     /** Phones list the players in playing order, starting with the next one. */
     protected readonly laneOrder: TablePosition[] = ['right', 'top', 'left', 'bottom'];
+    /** With a heap there are no discard rows, so phones only list the other players. */
+    protected readonly opponentLanes: TablePosition[] = ['right', 'top', 'left'];
     protected readonly discardZoneId = DISCARD_ZONE_ID;
     protected readonly tingMode = signal(false);
     /** Scores and log: beside the table on desktop, over it on phones (so closed at first). */
@@ -70,6 +74,9 @@ export class GameTablePage {
         return `game.wind.${view ? (view.mySeat - view.dealerSeat + 4) % 4 : 0}` as TranslationKey;
     });
     protected readonly claimableId = computed(() => this.view()?.claimableTile?.tile.id ?? null);
+    /** The table throws every discard into one heap instead of rows (a house rule). */
+    protected readonly heap = computed(() => this.view()?.rules.discardPile === 'heap');
+    protected readonly discardsBySeat = computed(() => (this.view()?.seats.map((seat) => seat.discards) ?? [[], [], [], []]) as PerSeat<Tile[]>);
     protected readonly playable = computed(() => (this.tingMode() ? this.store.tingTiles() : this.store.discardable()));
     protected readonly showResult = computed(() => {
         const phase = this.view()?.phase;

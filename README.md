@@ -108,7 +108,7 @@ Lobby settings: when creating a lobby, and later in the lobby room (host only), 
 - hands per match;
 - starting points (1000 by default);
 - time per turn and time to claim a discard (each can be **No limit**);
-- the house rules from [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags): who pays on a discard win, several winners on one tile, fan cap, self-draw bonus, robbing a kong, kou pai (optional or required), who deals after a win (the winning dealer or next player, or the winner), and the open-door / single-wait / draw-deal options.
+- the house rules from [docs/RULES.md §9](docs/RULES.md#9-open-questions--rule-flags): who pays on a discard win, several winners on one tile, fan cap, self-draw bonus, robbing a kong, kou pai (optional or required), who deals after a win (the winning dealer or next player, or the winner), discards in rows or in one messy heap, and the open-door / single-wait / draw-deal options.
 
 Changing settings clears everyone's ready check.
 

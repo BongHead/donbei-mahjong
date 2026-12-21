@@ -105,6 +105,29 @@
     grid-area: pond-bottom;
 }
 
+/* The heap rule: every discard lands in one heap that fills the middle, with the info box on top. */
+.center.heap-mode {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'stack';
+    align-items: stretch;
+    justify-items: stretch;
+    overflow: hidden;
+}
+.center.heap-mode > .heap,
+.center.heap-mode > .info {
+    grid-area: stack;
+}
+.heap {
+    z-index: 0;
+    min-height: 14rem;
+}
+.center.heap-mode > .info {
+    z-index: 1;
+    place-self: center;
+    background: rgba(21, 77, 51, 0.92);
+}
+
 .info {
     grid-area: info;
     display: grid;

@@ -17,6 +17,8 @@ export interface RuleConfig {
      * `winner` = the winner deals the next hand (谁胡谁坐庄).
      */
     dealerAfterWin: 'rotate' | 'winner';
+    /** How the table shows discards: in rows in front of each player, or all thrown together in one heap (乱堆). Display only. */
+    discardPile: 'rows' | 'heap';
     handsPerMatch: number;
     /** Players may declare ready and lock their hand (扣牌). Winning after that earns 1 fan. */
     kouPai: boolean;
@@ -37,6 +39,7 @@ export const DEFAULT_RULE_CONFIG: Readonly<RuleConfig> = {
     maxFan: null,
     dealerKeepsOnDraw: true,
     dealerAfterWin: 'rotate',
+    discardPile: 'rows',
     handsPerMatch: 8,
     kouPai: true,
     requireTing: false,

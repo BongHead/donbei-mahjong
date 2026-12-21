@@ -61,6 +61,13 @@ describe('lobby settings', () => {
         );
     });
 
+    it('accepts how discards are shown and rejects anything else', () => {
+        expect(parseLobbySettings({ rules: { discardPile: 'heap' } }, DEFAULT_LOBBY_SETTINGS).rules.discardPile).toBe('heap');
+        expect(() => parseLobbySettings({ rules: { discardPile: 'tower' } }, DEFAULT_LOBBY_SETTINGS)).toThrow(
+            'discardPile must be one of rows, heap',
+        );
+    });
+
     it('ignores fields it does not know', () => {
         expect(parseLobbySettings({ cheat: true, rules: { losersGangsScore: true } }, DEFAULT_LOBBY_SETTINGS)).toEqual(DEFAULT_LOBBY_SETTINGS);
     });

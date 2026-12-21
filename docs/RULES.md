@@ -222,6 +222,7 @@ flag gets updated. The **Status** column says whether the engine uses the flag.
 | `losersGangsScore` | `false` | needs a rule definition | Do gangs made by players who didn't win earn or cost anything? |
 | `maxFan` | `null` | ✅ used | Is there a fan or point cap (封顶)? |
 | `dealerKeepsOnDraw` | `true` | ✅ used | Does the dealer keep the deal after a draw? |
+| `discardPile` | `rows` | ✅ display only | Are discards laid in rows in front of each player, or thrown together in one messy heap (乱堆)? The turn log still records who threw what. |
 | `dealerAfterWin` | `rotate` | ✅ used | After a win, does the deal stay with a winning dealer or pass to the next player (轮庄), or does the winner deal (谁胡谁坐庄)? |
 | `handsPerMatch` | `8` | ✅ lobby setting | How long is a match: a fixed number of hands, or full wind rounds (圈)? |
 | `startingPoints` | `1000` | ✅ lobby setting | How many points does each player start with in a lobby? |

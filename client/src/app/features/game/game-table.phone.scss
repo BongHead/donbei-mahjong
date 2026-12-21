@@ -85,6 +85,14 @@
     opacity: 0.85;
 }
 
+/* The heap rule: one heap below the other players instead of a row of discards per player. */
+.phone-heap {
+    flex: 1 0 10rem;
+    z-index: 0;
+    border-radius: 0.5rem;
+    background: rgba(0, 0, 0, 0.14);
+}
+
 .phone-me {
     display: flex;
     flex-wrap: wrap;
@@ -177,6 +185,10 @@
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         align-items: stretch;
+    }
+
+    .lanes.heap-mode {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr);
     }
 
     .lane,
