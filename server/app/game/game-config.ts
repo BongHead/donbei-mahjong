@@ -17,6 +17,8 @@ export interface GameTiming {
     botTurnMs: number;
     /** How long a bot takes to answer a claim window. Shorter than `minClaimWindowMs`, so bots never slow the game down. */
     botClaimMs: number;
+    /** A locked hand (kou pai) that can't win throws the tile it drew on its own, this long after drawing it. */
+    autoDiscardMs: number;
 }
 
 export const GAME_TIMING = Symbol('GameTiming');
@@ -32,6 +34,7 @@ export const DEFAULT_GAME_TIMING: GameTiming = {
     abandonMs: 300_000,
     botTurnMs: 1200,
     botClaimMs: 500,
+    autoDiscardMs: 1000,
 };
 
 /**

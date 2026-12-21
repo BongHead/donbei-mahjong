@@ -4,10 +4,11 @@ import type { PlayerView } from '@common/game/player-view';
 import type { Seat } from '@common/game/seat';
 import type { LobbyDetail } from '@common/lobby/lobby';
 import { TranslatePipe } from '@app/core/i18n/i18n.service';
+import type { TranslationKey } from '@app/core/i18n/translations';
 import { TileComponent } from '@app/shared/components/tile.component';
 import { MeldGroupComponent } from './meld-group.component';
 
-/** The hand-over screen (who won, fan, payments, everyone's tiles) and the match-over screen, where the lobby can play again. */
+/** The hand-over screen (who won, fan, payments, every player's tiles) and the match-over screen, where the lobby can play again. */
 @Component({
     selector: 'app-result-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -118,6 +119,24 @@ import { MeldGroupComponent } from './meld-group.component';
                             </ul>
                         </div>
                     }
+                    @if (otherSeats().length > 0) {
+                        <section class="others" [attr.aria-label]="handsTitle() | t">
+                            <h4>{{ handsTitle() | t }}</h4>
+                            @for (seat of otherSeats(); track seat) {
+                                <div class="other" [class.me]="seat === view().mySeat" [attr.data-seat]="seat">
+                                    <span class="who">{{ name(seat) }}</span>
+                                    <div class="hand">
+                                        @for (tile of result.revealedHands[seat].concealed; track tile.id) {
+                                            <app-tile [kind]="tile.kind" size="xs" />
+                                        }
+                                        @for (meld of result.revealedHands[seat].melds; track $index) {
+                                            <app-meld-group [meld]="meld" size="xs" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </section>
+                    }
                     <ol class="changes">
                         @for (change of result.scoreChanges; track $index) {
                             <li [class.me]="$index === view().mySeat">
@@ -179,6 +198,20 @@ import { MeldGroupComponent } from './meld-group.component';
         }
         .winning {
             margin-left: 0.5rem;
+        }
+        .others {
+            border-top: 1px solid var(--line);
+            margin-top: 0.5rem;
+            padding-top: 0.25rem;
+        }
+        .others h4 {
+            margin: 0.4rem 0 0.2rem;
+        }
+        .other .who {
+            font-weight: 600;
+        }
+        .other .hand {
+            margin: 0.2rem 0 0.5rem;
         }
         .fan,
         .payments,
@@ -294,6 +327,26 @@ export class ResultDialogComponent {
     readonly leave = output();
 
     protected readonly result = computed(() => this.view().lastResult ?? this.view().history[this.view().history.length - 1] ?? null);
+
+    /**
+     * Whose hands are shown below the winners: after a win, everyone else in turn order from the (first) winner; after a draw,
+     * all four in turn order from the dealer.
+     */
+    protected readonly otherSeats = computed((): Seat[] => {
+        const result = this.result();
+        if (!result) return [];
+        const winners = new Set<number>(result.wins.map((win) => win.winner));
+        const first = result.wins[0]?.winner ?? result.dealer;
+        const start = winners.size > 0 ? 1 : 0;
+        return [0, 1, 2, 3]
+            .slice(start)
+            .map((offset) => ((first + offset) % 4) as Seat)
+            .filter((seat) => !winners.has(seat));
+    });
+
+    protected readonly handsTitle = computed((): TranslationKey =>
+        this.result()?.outcome === 'draw' ? 'game.result.allHands' : 'game.result.otherHands',
+    );
 
     /** Several players share first place (e.g. every hand was a draw). */
     protected readonly isTie = computed(() => (this.view().matchSummary?.players.filter((player) => player.rank === 1).length ?? 0) > 1);

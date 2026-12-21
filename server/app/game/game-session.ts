@@ -6,6 +6,7 @@ import { SEATS, type PerSeat, type Seat } from '@common/game/seat.js';
 import type { LobbySettings } from '@common/lobby/lobby-settings.js';
 import type { GameViewMessage } from '@common/socket-events/payloads.js';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { legalActions } from './engine/legal-actions.js';
 import { isClaimWindowDecided, pendingSeats, timeoutAction } from './engine/round.js';
 import { matchApply, matchSettle, pointsOf, startMatch, startNextHand, type MatchState, type MatchStep } from './engine/match.js';
 import { chooseAction } from './bot/bot-player.js';
@@ -262,6 +263,11 @@ export class GameSession {
             if (this.isAutomatic(seat)) {
                 const botAt = this.automaticAt(seat, this.turnStartedAt, timing.botTurnMs);
                 this.schedule(shownDeadline, shownDeadline === null ? botAt : Math.min(botAt, shownDeadline), () => this.playForSeat(seat));
+            } else if (this.onlyThrowsDrawnTile(seat)) {
+                // After kou pai the hand is locked: unless it wins, the drawn tile goes out on its own, a moment after the draw.
+                const autoAt = this.turnStartedAt + timing.autoDiscardMs;
+                const at = shownDeadline === null ? autoAt : Math.min(autoAt, shownDeadline);
+                this.schedule(at, at, () => this.timeout(seat));
             } else {
                 this.schedule(shownDeadline, shownDeadline === null ? null : shownDeadline + timing.graceMs, () => this.timeout(seat));
             }
@@ -297,6 +303,13 @@ export class GameSession {
             }
         }
         this.broadcast(events);
+    }
+
+    /** The seat's hand is locked (kou pai) and it can't win now: its only move is throwing the tile it drew. */
+    private onlyThrowsDrawnTile(seat: Seat): boolean {
+        if (!this.match.round.players[seat].ting) return false;
+        const legal = legalActions(this.match.round, seat, this.match.rules);
+        return legal.length === 1 && legal[0].type === 'discard';
     }
 
     private timeout(seat: Seat): void {

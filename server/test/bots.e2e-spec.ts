@@ -19,6 +19,7 @@ const FAST: GameTiming = {
     abandonMs: 60_000,
     botTurnMs: 5,
     botClaimMs: 0,
+    autoDiscardMs: 5,
 };
 
 interface Player {

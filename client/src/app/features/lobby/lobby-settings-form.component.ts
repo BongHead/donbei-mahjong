@@ -106,6 +106,13 @@ function withCurrent<T>(choices: readonly T[], current: T): T[] {
                             <option ngValue="all">{{ 'settings.multipleWinners.all' | t }}</option>
                         </select>
                     </label>
+                    <label>
+                        {{ 'settings.dealerAfterWin' | t }}
+                        <select name="dealerAfterWin" [ngModel]="settings().rules.dealerAfterWin" (ngModelChange)="setRule('dealerAfterWin', $event)">
+                            <option ngValue="rotate">{{ 'settings.dealerAfterWin.rotate' | t }}</option>
+                            <option ngValue="winner">{{ 'settings.dealerAfterWin.winner' | t }}</option>
+                        </select>
+                    </label>
                     <div class="two">
                         <label>
                             {{ 'settings.maxFan' | t }}

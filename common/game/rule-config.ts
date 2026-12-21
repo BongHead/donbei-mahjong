@@ -12,6 +12,11 @@ export interface RuleConfig {
     /** null = no cap. */
     maxFan: number | null;
     dealerKeepsOnDraw: boolean;
+    /**
+     * Who deals after a win: `rotate` = the dealer keeps the deal if they won, otherwise it passes to the next seat (轮庄);
+     * `winner` = the winner deals the next hand (谁胡谁坐庄).
+     */
+    dealerAfterWin: 'rotate' | 'winner';
     handsPerMatch: number;
     /** Players may declare ready and lock their hand (扣牌). Winning after that earns 1 fan. */
     kouPai: boolean;
@@ -31,6 +36,7 @@ export const DEFAULT_RULE_CONFIG: Readonly<RuleConfig> = {
     losersGangsScore: false,
     maxFan: null,
     dealerKeepsOnDraw: true,
+    dealerAfterWin: 'rotate',
     handsPerMatch: 8,
     kouPai: true,
     requireTing: false,

@@ -18,6 +18,7 @@ const BOOLEAN_RULES = [
 const CHOICE_RULES = {
     multipleWinners: ['closestOnly', 'all'],
     discardPayment: ['discarderOnly', 'allPay', 'discarderDouble'],
+    dealerAfterWin: ['rotate', 'winner'],
 } as const satisfies Partial<Record<keyof HouseRules, readonly string[]>>;
 
 /**

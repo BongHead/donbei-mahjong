@@ -332,8 +332,8 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
 |---|---|
 | Own concealed tiles, drawn tile, legal actions | ✅ |
 | Everyone's exposed melds, discards, scores, concealed **count** | ✅ |
-| Opponents' an gang | Shown face down. **[DEFAULT]** Revealed when the hand ends. |
-| Opponents' concealed tiles | ❌ Only at hand end (shown with the result) |
+| Opponents' an gang | Shown face down. **[DEFAULT]** Revealed when the hand ends. Only its owner sees the tiles; everyone else sees all 4 face down. |
+| Opponents' concealed tiles | ❌ Only at hand end: the result carries every hand, and the result screen shows them all |
 | Wall order, the next tile | ❌ Never; only `wallRemaining` |
 | Opponents' legal actions or pending claims | ❌ Never |
 
@@ -349,6 +349,8 @@ the array, one table of test hands. The `FanBreakdown` sent to clients lists eac
     claimed.
   - On timeout during a claim window: pass.
   - Win and special-set offers are **never** taken automatically.
+- **Auto-discard after kou pai**: when a locked hand's only move is throwing the tile it drew (it can't
+  win), the session throws it `autoDiscardMs` (1 s) after the draw, whatever the time limit.
 - **Away players**: when a player disconnects, leaves the table page (`game:away`) or leaves the
   lobby, a bot plays their seat (§5.6), so nobody is ever blocked. After a disconnect it waits
   3 s first, long enough for a page reload.
@@ -509,7 +511,7 @@ client/src/app/
 │   │   └── components/
 │   │       ├── player-hand             My tiles: CDK drag-drop (reorder / to table), double-click
 │   │       ├── seat-panel              Opponent: wind, points, backs, melds, connection
-│   │       ├── meld-group              One meld (claimed tile sideways, an gang face down)
+│   │       ├── meld-group              One meld, tiles upright; an gang face down for everyone but its owner
 │   │       ├── discard-pond            A seat's discards, claimable tile highlighted
 │   │       ├── action-bar              Hu / Gang / Peng / Chi (+ picker) / special sets / 听 / Pass
 │   │       ├── result-dialog           Hand result (fan, payments, revealed hands), match over, play again

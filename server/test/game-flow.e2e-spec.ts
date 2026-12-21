@@ -17,7 +17,16 @@ import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 
-const FAST: GameTiming = { graceMs: 0, minClaimWindowMs: 0, disconnectedMs: 50, handOverMs: 50, abandonMs: 60_000, botTurnMs: 5, botClaimMs: 0 };
+const FAST: GameTiming = {
+    graceMs: 0,
+    minClaimWindowMs: 0,
+    disconnectedMs: 50,
+    handOverMs: 50,
+    abandonMs: 60_000,
+    botTurnMs: 5,
+    botClaimMs: 0,
+    autoDiscardMs: 5,
+};
 
 interface Player {
     name: string;

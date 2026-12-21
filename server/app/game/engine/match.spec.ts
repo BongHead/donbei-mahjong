@@ -116,6 +116,17 @@ describe('match', () => {
     ])('rotates the deal correctly when %s', (_name, outcome, keepsOnDraw, expected) => {
         expect(nextDealer(0, outcome as RoundOutcome, rulesWith({ dealerKeepsOnDraw: keepsOnDraw }))).toBe(expected as Seat);
     });
+
+    it.each([
+        ['the dealer wins', { kind: 'win', wins: [{ winner: 0 }] }, 0],
+        ['another seat wins', { kind: 'win', wins: [{ winner: 2 }] }, 2],
+        ['the seat before the dealer wins', { kind: 'win', wins: [{ winner: 3 }] }, 3],
+        ['the dealer is one of several winners', { kind: 'win', wins: [{ winner: 3 }, { winner: 0 }] }, 0],
+        ['several others win', { kind: 'win', wins: [{ winner: 2 }, { winner: 3 }] }, 2],
+        ['a draw', { kind: 'draw', wins: [] }, 0],
+    ])('gives the deal to the winner when %s (dealerAfterWin: winner)', (_name, outcome, expected) => {
+        expect(nextDealer(0, outcome as RoundOutcome, rulesWith({ dealerAfterWin: 'winner' }))).toBe(expected as Seat);
+    });
 });
 
 describe('projection', () => {

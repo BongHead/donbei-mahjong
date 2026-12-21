@@ -15,7 +15,6 @@ export const TILE_IMAGE_DIR = 'tiles';
         '[class.xs]': "size() === 'xs'",
         '[class.sm]': "size() === 'sm'",
         '[class.lg]': "size() === 'lg'",
-        '[class.rotated]': 'rotated()',
         '[class.highlight]': 'highlight()',
         '[class.dim]': 'dim()',
         '[attr.title]': 'label()',
@@ -32,7 +31,6 @@ export const TILE_IMAGE_DIR = 'tiles';
 export class TileComponent {
     readonly kind = input<TileKind | null>(null);
     readonly size = input<'xs' | 'sm' | 'md' | 'lg'>('md');
-    readonly rotated = input(false);
     readonly highlight = input(false);
     readonly dim = input(false);
 

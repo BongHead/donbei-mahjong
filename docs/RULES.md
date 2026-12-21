@@ -115,7 +115,8 @@ When a discard would leave a player **one tile away from a legal win** (上听),
 as they throw it. Kou pai is optional.
 
 - The hand is locked. The player can no longer chi, peng, gang or choose a discard: each turn
-  they either win or throw the tile they just drew.
+  they either win or throw the tile they just drew. The game throws it for them about a second
+  after the draw, unless it wins; then the choice is theirs.
 - A win after kou pai earns **1 extra fan**.
 - Everyone can see who did it, but not their tiles.
 - "One tile away" uses the full win conditions (§5.2), so a closed hand can't kou pai.
@@ -173,9 +174,14 @@ If East had discarded the winning tile instead: fan = 5 + 1 = 6, and East pays
 - A **match** is a fixed number of hands that the lobby host chooses (**[DEFAULT]** 8). It ends
   early if a player runs out of points ([§8.1](#81-points)).
   Scores carry over from hand to hand, and the highest total wins the match.
-- **Dealer rotation [DEFAULT]**: the dealer keeps the deal after winning or after a draw.
+- **Dealer rotation [DEFAULT]** (轮庄): the dealer keeps the deal after winning or after a draw.
   Otherwise the deal moves to the next player in turn order. Flag: `dealerKeepsOnDraw`.
+- **The winner deals** (谁胡谁坐庄): the host can choose instead that whoever wins deals the next
+  hand. If several players win on one discard, the dealer keeps the deal if they are one of them;
+  otherwise the winner closest in turn order deals. Draws follow `dealerKeepsOnDraw` either way.
+  Flag: `dealerAfterWin` (`rotate` or `winner`).
 - A draw (empty wall): nobody scores.
+- When a hand ends, by a win or a draw, every player's hand is shown face up on the result screen, an gang included.
 
 ### 8.1 Points
 
@@ -216,6 +222,7 @@ flag gets updated. The **Status** column says whether the engine uses the flag.
 | `losersGangsScore` | `false` | needs a rule definition | Do gangs made by players who didn't win earn or cost anything? |
 | `maxFan` | `null` | ✅ used | Is there a fan or point cap (封顶)? |
 | `dealerKeepsOnDraw` | `true` | ✅ used | Does the dealer keep the deal after a draw? |
+| `dealerAfterWin` | `rotate` | ✅ used | After a win, does the deal stay with a winning dealer or pass to the next player (轮庄), or does the winner deal (谁胡谁坐庄)? |
 | `handsPerMatch` | `8` | ✅ lobby setting | How long is a match: a fixed number of hands, or full wind rounds (圈)? |
 | `startingPoints` | `1000` | ✅ lobby setting | How many points does each player start with in a lobby? |
 | `kouPai` | `true` | ✅ used | Can a player lock their hand one tile from a win (扣牌) for 1 extra fan? |

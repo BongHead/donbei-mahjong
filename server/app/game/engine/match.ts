@@ -69,10 +69,16 @@ export function startNextHand(match: MatchState, wall: Wall): MatchStep {
     };
 }
 
-/** The dealer keeps the deal after winning (or after a draw, by default); otherwise it passes to the next seat. */
+/**
+ * Who deals the next hand (RULES.md §8). After a draw the dealer keeps the deal (if `dealerKeepsOnDraw`) or passes it on.
+ * After a win: with `rotate`, the dealer keeps the deal if they won, otherwise it passes to the next seat; with `winner`,
+ * the winner deals. If several players won on one discard, the dealer keeps the deal if they are one of them, otherwise
+ * the winner closest in turn order deals.
+ */
 export function nextDealer(dealer: Seat, outcome: RoundOutcome, rules: RuleConfig): Seat {
     if (outcome.kind === 'draw') return rules.dealerKeepsOnDraw ? dealer : nextSeat(dealer);
-    return outcome.wins.some((win) => win.winner === dealer) ? dealer : nextSeat(dealer);
+    if (outcome.wins.some((win) => win.winner === dealer)) return dealer;
+    return rules.dealerAfterWin === 'winner' ? outcome.wins[0].winner : nextSeat(dealer);
 }
 
 /** What a seat has right now: the points it brought in plus what it won or lost. */

@@ -49,11 +49,6 @@
         0 0.12rem 0.2rem rgba(0, 0, 0, 0.35);
 }
 
-:host(.rotated) {
-    transform: rotate(90deg);
-    margin: 0 calc((var(--tile-h) - var(--tile-w)) / 2);
-}
-
 :host(.highlight) {
     box-shadow:
         0 0 0 0.2rem #f5c542,

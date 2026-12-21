@@ -489,4 +489,21 @@ describe('kou pai (扣牌)', () => {
         ] as RoundState['players'];
         expect(legalActions(myTurn, 0, rules)).toEqual([{ type: 'discard', tileIds: [drawn] }]);
     });
+    it('is offered right after a chi or peng that leaves the hand one tile from a win', () => {
+        // Seat 1 chis 1-2-3w on seat 0's 3w; throwing 7z then leaves 34w 456t 55b, waiting on 2w/5w.
+        const round = buildRound({
+            players: [
+                { concealed: `${FILLER[0]} 3w` },
+                { concealed: '12w 34w 456t 55b 7z', melds: ['peng 111z'] },
+                { concealed: FILLER[2] },
+                { concealed: FILLER[3] },
+            ],
+        });
+        const afterChi = play(round, [
+            discardOf(round, 0, '3w'),
+            [1, { type: 'chi', tileIds: [tileIn(round, 1, '1w'), tileIn(round, 1, '2w')] }],
+        ]).round;
+        expect(afterChi.activeSeat).toBe(1);
+        expect(legalActions(afterChi, 1, rules)).toContainEqual({ type: 'ting', tileIds: [tileIn(afterChi, 1, '7z')] });
+    });
 });

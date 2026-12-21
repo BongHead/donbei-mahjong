@@ -16,6 +16,7 @@ const TIMING: GameTiming = {
     abandonMs: 600_000,
     botTurnMs: 500,
     botClaimMs: 50,
+    autoDiscardMs: 300,
 };
 const PLAYERS: [GamePlayer, GamePlayer, GamePlayer, GamePlayer] = [0, 1, 2, 3].map((n) => ({
     userId: `u${n}`,
@@ -168,6 +169,29 @@ describe('GameSession bots', () => {
         session.rejoin('u0');
         session.resync('u0');
         expect(view().seats[0].connected).toBe(true);
+        session.dispose();
+    });
+
+    it('throws the drawn tile on its own after kou pai, even with no time limit', () => {
+        const { session, view, discardDrawn } = startSession({ discardSeconds: null, claimSeconds: null }, [1, 2, 3]);
+        // As if seat 0 had just declared kou pai: its hand is locked from now on.
+        session.state.round.players[0].ting = true;
+        discardDrawn();
+        const myTurn = () => view().phase === 'turn' && view().activeSeat === 0;
+        for (let i = 0; i < 400 && !myTurn(); i++) vi.advanceTimersByTime(50);
+        expect(myTurn()).toBe(true);
+        expect(view().legalActions).toEqual([{ type: 'discard', tileIds: [view().myDrawnTile] }]);
+        expect(view().deadline).toBe(Date.now() + TIMING.autoDiscardMs);
+
+        // The first discard may have been claimed, so look at what gets added.
+        const drawn = view().myDrawnTile;
+        const discards = () => session.state.round.players[0].discards;
+        const before = discards().length;
+        vi.advanceTimersByTime(TIMING.autoDiscardMs - 100);
+        expect(discards()).toHaveLength(before);
+        vi.advanceTimersByTime(200);
+        expect(discards()).toHaveLength(before + 1);
+        expect(discards().at(-1)).toBe(drawn);
         session.dispose();
     });
 

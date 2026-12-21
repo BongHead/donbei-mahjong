@@ -54,6 +54,13 @@ describe('lobby settings', () => {
         expect(() => parseLobbySettings(input, DEFAULT_LOBBY_SETTINGS)).toThrow(BadRequestException);
     });
 
+    it('accepts who deals after a win and rejects anything else', () => {
+        expect(parseLobbySettings({ rules: { dealerAfterWin: 'winner' } }, DEFAULT_LOBBY_SETTINGS).rules.dealerAfterWin).toBe('winner');
+        expect(() => parseLobbySettings({ rules: { dealerAfterWin: 'loser' } }, DEFAULT_LOBBY_SETTINGS)).toThrow(
+            'dealerAfterWin must be one of rotate, winner',
+        );
+    });
+
     it('ignores fields it does not know', () => {
         expect(parseLobbySettings({ cheat: true, rules: { losersGangsScore: true } }, DEFAULT_LOBBY_SETTINGS)).toEqual(DEFAULT_LOBBY_SETTINGS);
     });

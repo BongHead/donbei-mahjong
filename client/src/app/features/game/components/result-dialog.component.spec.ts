@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { PlayerView } from '@common/game/player-view';
+import type { HandResult } from '@common/game/scoring';
 import { DEFAULT_RULE_CONFIG } from '@common/game/rule-config';
 import type { LobbyDetail } from '@common/lobby/lobby';
 import { DEFAULT_LOBBY_SETTINGS } from '@common/lobby/lobby-settings';
@@ -82,6 +83,37 @@ describe('ResultDialogComponent', () => {
         await fixture.whenStable();
         button('Start the next match')?.click();
         expect(started).toBe(1);
+    });
+
+    it('shows every player’s hand after a win or a draw', async () => {
+        const tile = (id: number) => ({ id, kind: Math.floor(id / 4) });
+        const hand = (first: number, melds: HandResult['revealedHands'][number]['melds'] = []) => ({
+            concealed: [first, first + 4, first + 8].map(tile),
+            melds,
+        });
+        const win = {
+            handNumber: 1,
+            dealer: 0,
+            outcome: 'win',
+            wins: [{ winner: 2, discarder: 0, selfDraw: false, robKong: false, winningTile: tile(100), fan: [], totalFan: 0, payments: [] }],
+            scoreChanges: [0, 0, 0, 0],
+            revealedHands: [hand(0), hand(1, [{ type: 'anGang', tiles: [tile(120), tile(121), tile(122), tile(123)] }]), hand(2), hand(3)],
+        } as unknown as HandResult;
+        const handOver = { ...matchOver, phase: 'handOver', matchSummary: null, lastResult: win } as unknown as PlayerView;
+        const { element, fixture } = await render({ view: handOver });
+        const others = [...element.querySelectorAll('.other')];
+        // Turn order after the winner (seat 2): seats 3, 0, 1.
+        expect(others.map((other) => other.getAttribute('data-seat'))).toEqual(['3', '0', '1']);
+        expect(others.map((other) => other.querySelectorAll('.hand > app-tile').length)).toEqual([3, 3, 3]);
+        // Seat 1's an gang is shown face up, like every meld at the end of a hand.
+        expect(others[2].querySelectorAll('app-meld-group app-tile:not(.back)')).toHaveLength(4);
+        expect(others[2].classList).toContain('me'); // mySeat is 1
+
+        // A draw: all four, in turn order from the dealer (seat 0).
+        fixture.componentRef.setInput('view', { ...handOver, lastResult: { ...win, outcome: 'draw', wins: [] } });
+        await fixture.whenStable();
+        expect([...element.querySelectorAll('.other')].map((other) => other.getAttribute('data-seat'))).toEqual(['0', '1', '2', '3']);
+        expect(element.querySelector('.others h4')?.textContent?.trim()).toBe('Everyone’s hand');
     });
 
     it('only offers the way back when the lobby is gone', async () => {
